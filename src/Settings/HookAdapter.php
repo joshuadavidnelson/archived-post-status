@@ -11,9 +11,9 @@ use ArchivedPostStatus\Hooks\HookDescriptor;
 /**
  * Adapts stored settings values into the plugin's filter system.
  *
- * Registers at priority 20 on each plugin filter it controls, so developer
- * overrides at priority ≤ 10 run first and are respected, while network-level
- * enforcement at priority 50 runs after and can lock values.
+ * Registers at priority 5 on each plugin filter it controls. Callbacks run in
+ * priority order, so a site filter at the default priority (10) receives the
+ * stored value, else the plugin default, and has the final say over it.
  *
  * Reads from Store and returns values on filters — no UI, no admin menu, no
  * form handling.
@@ -23,7 +23,7 @@ use ArchivedPostStatus\Hooks\HookDescriptor;
 final class HookAdapter implements HookableInterface {
 
 	/** Priority at which this adapter registers on all plugin filters. */
-	public const PRIORITY = 20;
+	public const PRIORITY = 5;
 
 	/**
 	 * @return array<int, HookDescriptor>
@@ -76,9 +76,11 @@ final class HookAdapter implements HookableInterface {
 	}
 
 	/**
-	 * Return the stored read-only setting, or the filter's default if unset.
+	 * Return the stored read-only setting, else the plugin default.
 	 *
-	 * @param bool $default The current filter value (plugin default: true).
+	 * A stored `null` falls through to the incoming value.
+	 *
+	 * @param bool $default The incoming filter value.
 	 * @return bool
 	 *
 	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical settings-store accessor.
@@ -88,6 +90,4 @@ final class HookAdapter implements HookableInterface {
 	}
 
 	// One method per filter, always `Store::get( 'key', $incoming_default )`.
-	// Falling back to the incoming default keeps behavior identical to running
-	// without the settings layer when a setting is not stored.
 }
