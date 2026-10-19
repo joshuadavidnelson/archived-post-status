@@ -38,19 +38,45 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * Migrated scenario: with no `post` query var the guard returns silently —
-	 * it must not call get_post(), wp_die(), or redirect, even when read-only
-	 * mode is active.
+	 * Point the request at post 99 with the given extra query args, and have
+	 * get_post() resolve it with the given status.
+	 *
+	 * @param array<string, mixed> $query  Query args besides `post`.
+	 * @param string               $status The post's status.
+	 */
+	private function request_for_post( array $query, string $status = 'archive' ): void {
+		$_GET = array_merge( array( 'post' => 99 ), $query );
+
+		$post              = new WP_Post();
+		$post->ID          = 99;
+		$post->post_type   = 'post';
+		$post->post_status = $status;
+
+		\WP_Mock::userFunction( 'get_post' )->with( 99 )->andReturn( $post );
+		\WP_Mock::userFunction( 'sanitize_text_field' )->andReturnUsing(
+			function ( $value ) {
+				return $value;
+			}
+		);
+		\WP_Mock::userFunction( 'wp_unslash' )->andReturnUsing(
+			function ( $value ) {
+				return $value;
+			}
+		);
+	}
+
+	/**
+	 * With no `post` query var the guard returns silently — it must not call
+	 * get_post(), wp_die(), or redirect, even when read-only mode is active.
 	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::enforce_read_only
 	 */
 	public function test_enforce_read_only_short_circuits_without_post_query_arg() {
 		$_GET = [];
 
-		\WP_Mock::userFunction( 'aps_is_read_only' )->andReturn( true );
-
 		// Once the post id is absent the guard must not reach any of these.
 		\WP_Mock::userFunction( 'get_post' )->never();
+		\WP_Mock::userFunction( 'aps_current_user_can_view' )->never();
 		\WP_Mock::userFunction( 'wp_die' )->never();
 		\WP_Mock::userFunction( 'wp_safe_redirect' )->never();
 
@@ -62,24 +88,76 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * When read-only mode is off, the guard returns immediately and never
-	 * inspects the request — even if a `post` query arg is present.
+	 * When read-only mode is off the guard resolves the post, finds the
+	 * ReadOnlyPolicy does not apply, and returns without dying, redirecting,
+	 * or asking about the viewer's capabilities.
 	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::enforce_read_only
 	 */
 	public function test_enforce_read_only_skips_when_read_only_mode_is_off() {
-		$_GET = array( 'post' => 99, 'action' => 'edit' );
+		$this->request_for_post( array( 'action' => 'edit', 'message' => 1 ) );
 
-		\WP_Mock::userFunction( 'aps_is_read_only' )->andReturn( false );
+		\WP_Mock::onFilter( 'aps_is_read_only' )
+			->with( true )
+			->reply( false );
 
-		// None of these should be touched once the read-only check fails.
-		\WP_Mock::userFunction( 'get_post' )->never();
+		\WP_Mock::userFunction( 'aps_current_user_can_view' )->never();
 		\WP_Mock::userFunction( 'wp_die' )->never();
 		\WP_Mock::userFunction( 'wp_safe_redirect' )->never();
 
 		$this->guard->enforce_read_only();
 
 		$this->addToAssertionCount( 1 );
+	}
+
+	/**
+	 * A post that is not archived is not read-only: no die, no redirect, no
+	 * capability lookup.
+	 *
+	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::enforce_read_only
+	 */
+	public function test_enforce_read_only_skips_non_archived_post() {
+		$this->request_for_post( array( 'action' => 'edit' ), 'publish' );
+
+		\WP_Mock::userFunction( 'aps_current_user_can_view' )->never();
+		\WP_Mock::userFunction( 'wp_die' )->never();
+		\WP_Mock::userFunction( 'wp_safe_redirect' )->never();
+
+		$this->guard->enforce_read_only();
+
+		$this->addToAssertionCount( 1 );
+	}
+
+	/**
+	 * A user who cannot view the post gets core's own response from post.php,
+	 * not the plugin's message — which would disclose the post's status. The
+	 * guard neither dies nor redirects for any request it would otherwise stop,
+	 * so the response matches any other post that user cannot edit.
+	 *
+	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::enforce_read_only
+	 * @dataProvider non_disclosing_request_provider
+	 *
+	 * @param array<string, mixed> $query Request args besides `post`.
+	 */
+	public function test_enforce_read_only_steps_aside_when_user_cannot_view_the_post( array $query ) {
+		$this->request_for_post( $query );
+
+		\WP_Mock::userFunction( 'aps_current_user_can_view' )->with( 99 )->andReturn( false );
+		\WP_Mock::userFunction( 'wp_die' )->never();
+		\WP_Mock::userFunction( 'wp_safe_redirect' )->never();
+
+		$this->guard->enforce_read_only();
+
+		$this->addToAssertionCount( 1 );
+	}
+
+	/**
+	 * @return iterable<string, array{0: array<string, mixed>}>
+	 */
+	public function non_disclosing_request_provider(): iterable {
+		yield 'bare post.php'      => array( array() );
+		yield 'action=edit'        => array( array( 'action' => 'edit' ) );
+		yield 'post-save redirect' => array( array( 'action' => 'edit', 'message' => 1 ) );
 	}
 
 	/**
@@ -96,7 +174,7 @@ class PostEditorGuardTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_is_read_only' )->andReturn( true );
+		\WP_Mock::userFunction( 'aps_current_user_can_view' )->with( 99 )->andReturn( true );
 		\WP_Mock::userFunction( 'get_post' )->with( 99 )->andReturn( $post );
 		\WP_Mock::userFunction( 'sanitize_text_field' )->andReturnUsing(
 			function ( $value ) {
@@ -133,7 +211,7 @@ class PostEditorGuardTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_is_read_only' )->andReturn( true );
+		\WP_Mock::userFunction( 'aps_current_user_can_view' )->with( 99 )->andReturn( true );
 		\WP_Mock::userFunction( 'get_post' )->with( 99 )->andReturn( $post );
 		\WP_Mock::userFunction( 'sanitize_text_field' )->andReturnUsing(
 			function ( $value ) {
@@ -183,7 +261,7 @@ class PostEditorGuardTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_is_read_only' )->andReturn( true );
+		\WP_Mock::userFunction( 'aps_current_user_can_view' )->with( 99 )->andReturn( true );
 		\WP_Mock::userFunction( 'get_post' )->with( 99 )->andReturn( $post );
 		\WP_Mock::userFunction( 'sanitize_text_field' )->andReturnUsing(
 			function ( $value ) {
@@ -227,7 +305,7 @@ class PostEditorGuardTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_is_read_only' )->andReturn( true );
+		\WP_Mock::userFunction( 'aps_current_user_can_view' )->with( 99 )->andReturn( true );
 		\WP_Mock::userFunction( 'get_post' )->with( 99 )->andReturn( $post );
 		\WP_Mock::userFunction( 'sanitize_text_field' )->andReturnUsing(
 			function ( $value ) {
@@ -287,8 +365,6 @@ class PostEditorGuardTest extends TestCase {
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_deny_editing_archived_appends_do_not_allow_for_archived_post_when_read_only() {
-		\WP_Mock::userFunction( 'aps_is_read_only' )->andReturn( true );
-
 		$post = new \WP_Post( [
 			'ID'          => 5,
 			'post_status' => 'archive',
@@ -312,8 +388,6 @@ class PostEditorGuardTest extends TestCase {
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_deny_editing_archived_matches_post_types_own_edit_primitive_when_map_meta_cap_is_false() {
-		\WP_Mock::userFunction( 'aps_is_read_only' )->andReturn( true );
-
 		$post = new \WP_Post( [
 			'ID'          => 5,
 			'post_status' => 'archive',
@@ -340,8 +414,6 @@ class PostEditorGuardTest extends TestCase {
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_deny_editing_archived_leaves_caps_when_type_object_is_missing() {
-		\WP_Mock::userFunction( 'aps_is_read_only' )->andReturn( true );
-
 		$post = new \WP_Post( [
 			'ID'          => 5,
 			'post_status' => 'archive',
@@ -364,8 +436,6 @@ class PostEditorGuardTest extends TestCase {
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_deny_editing_archived_leaves_caps_when_cap_map_is_incomplete() {
-		\WP_Mock::userFunction( 'aps_is_read_only' )->andReturn( true );
-
 		$post = new \WP_Post( [
 			'ID'          => 5,
 			'post_status' => 'archive',
@@ -383,13 +453,17 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * With read-only mode off, archived posts stay editable — the deny
-	 * never inspects the post.
+	 * With read-only mode off, archived posts stay editable and the deny
+	 * returns before get_post(): this filter runs on every current_user_can()
+	 * call with an argument, so the post must not be loaded.
 	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_deny_editing_archived_leaves_caps_when_read_only_off() {
-		\WP_Mock::userFunction( 'aps_is_read_only' )->andReturn( false );
+		\WP_Mock::onFilter( 'aps_is_read_only' )
+			->with( true )
+			->reply( false );
+
 		\WP_Mock::userFunction( 'get_post' )->never();
 
 		$caps = $this->guard->deny_editing_archived( array( 'edit_posts' ), 'edit_post', 7, array( 5 ) );
@@ -403,8 +477,6 @@ class PostEditorGuardTest extends TestCase {
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_deny_editing_archived_leaves_caps_for_non_archived_post() {
-		\WP_Mock::userFunction( 'aps_is_read_only' )->andReturn( true );
-
 		$post = new \WP_Post( [
 			'ID'          => 5,
 			'post_status' => 'publish',
@@ -418,15 +490,13 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * Missing args short-circuits before any read-only, post, or post-type
-	 * lookup — $args[0] is required to resolve the post, and the post's type
-	 * is what the cap has to be checked against, so there is nothing left to
+	 * Missing args short-circuits before any post or post-type lookup —
+	 * $args[0] is required to resolve the post, so there is nothing left to
 	 * do without it.
 	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_deny_editing_archived_ignores_missing_args() {
-		\WP_Mock::userFunction( 'aps_is_read_only' )->never();
 		\WP_Mock::userFunction( 'get_post' )->never();
 
 		$no_args = $this->guard->deny_editing_archived( array( 'edit_posts' ), 'edit_post', 7, array() );
@@ -435,16 +505,11 @@ class PostEditorGuardTest extends TestCase {
 
 	/**
 	 * A cap that matches neither the literal 'edit_post' nor the post type's
-	 * own edit_post primitive is left untouched. The post still has to be
-	 * resolved to know that — matching the cap requires knowing the post's
-	 * type — so this is the one case where the post lookup happens before
-	 * the deny is ruled out.
+	 * own edit_post primitive is left untouched, even on a read-only post.
 	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_deny_editing_archived_ignores_caps_that_match_neither_primitive() {
-		\WP_Mock::userFunction( 'aps_is_read_only' )->andReturn( true );
-
 		$post = new \WP_Post( [
 			'ID'          => 5,
 			'post_status' => 'archive',

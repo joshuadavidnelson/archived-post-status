@@ -26,7 +26,9 @@ import {
 	deletePosts,
 	POST_TYPES,
 	postState,
+	resetPluginSettings,
 	seedPost,
+	setPluginSettings,
 	uniqueTitle,
 } from '../../config/seed';
 import type { PostTypeUnderTest } from '../../config/seed';
@@ -96,6 +98,7 @@ test.describe( 'post list: row actions', () => {
 
 	test.afterEach( async ( { requestUtils } ) => {
 		await deleteCreated( requestUtils, created.splice( 0 ) );
+		await resetPluginSettings( requestUtils );
 	} );
 
 	// The four tests below loop every {@link POST_TYPES} entry: the Archive /
@@ -221,6 +224,35 @@ test.describe( 'post list: row actions', () => {
 			).toHaveCount( 0 );
 		} );
 	}
+
+	// Not parameterized over POST_TYPES: the read-only decision keys off post
+	// status, never a post-type primitive.
+	test( 'an archived row keeps Edit and Quick Edit while read-only is off', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		const post = await seedPost( requestUtils, {
+			title: uniqueTitle( 'Row actions kept' ),
+			status: 'publish',
+		} );
+		created.push( { id: post.id, type: 'posts' } );
+		await archivePost( requestUtils, post.id );
+		await setPluginSettings( requestUtils, false );
+
+		await admin.visitAdminPage(
+			'edit.php',
+			postListQuery( { postStatus: ARCHIVED_STATUS_SLUG } )
+		);
+
+		const row = rowLocator( page, post.id );
+		await expect( row.locator( 'a.row-title' ) ).toHaveCount( 1 );
+		await expect( row.locator( '.row-actions .edit' ) ).toHaveCount( 1 );
+		await expect( row.locator( '.row-actions .inline' ) ).toHaveCount( 1 );
+		await expect(
+			rowActionLocator( page, post.id, 'unarchive' )
+		).toHaveCount( 1 );
+	} );
 
 	for ( const postType of POST_TYPES ) {
 		test( `${ postType.label }: an archivable row offers Archive but not Unarchive`, async ( {

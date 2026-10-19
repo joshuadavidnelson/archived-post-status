@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 
 use ArchivedPostStatus\Archive\ArchivableStatuses;
 use ArchivedPostStatus\Archive\ArchiveAction;
+use ArchivedPostStatus\Archive\ReadOnlyPolicy;
 use ArchivedPostStatus\Status\PostStatusValue;
 
 /**
@@ -49,7 +50,7 @@ final class RowActionPolicy {
 	 *   1. Unsupported post type → return `$actions` unchanged.
 	 *   2. Archivable status + can-archive → append an `archive` entry.
 	 *   3. Status === resolved archive slug + can-unarchive →
-	 *      - drop `edit` and `inline hide-if-no-js`,
+	 *      - drop `edit` and `inline hide-if-no-js` while the post is read-only,
 	 *      - drop `view` if the user can NOT view archived content,
 	 *      - append an `unarchive` entry.
 	 *   4. Otherwise → return `$actions` unchanged.
@@ -86,8 +87,10 @@ final class RowActionPolicy {
 		if ( PostStatusValue::resolved_slug() === $post->post_status
 			&& $unarchive_cap( $post->ID ) ) {
 
-			// Remove actions that don't apply to Archived posts.
-			$removed_actions = array( 'inline hide-if-no-js', 'edit' );
+			// An archived post that stays editable keeps its edit actions.
+			$removed_actions = ReadOnlyPolicy::applies_to( $post )
+				? array( 'inline hide-if-no-js', 'edit' )
+				: array();
 
 			if ( ! aps_current_user_can_view( $post->ID ) ) {
 				$removed_actions[] = 'view';

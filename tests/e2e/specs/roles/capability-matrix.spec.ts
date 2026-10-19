@@ -75,6 +75,11 @@ import { pluginStrings } from '../../config/strings';
 
 let READ_ONLY_MESSAGE: string;
 
+/**
+ * Core's own denial from `post.php`, shown for any post the user cannot edit.
+ */
+const CORE_EDIT_DENIED = 'Sorry, you are not allowed to edit this item.';
+
 test.beforeAll( async ( { requestUtils } ) => {
 	( { read_only_message: READ_ONLY_MESSAGE } = await pluginStrings(
 		requestUtils
@@ -357,16 +362,17 @@ for ( const role of Object.keys( MATRIX ) as MatrixRole[] ) {
 			} );
 		}
 
-		// Deliberately NOT parameterized over POST_TYPES: PostEditorGuard's
-		// map_meta_cap deny (src/Admin/PostEditorGuard.php::deny_editing_archived())
-		// appends an unconditional 'do_not_allow' for any archived post while
-		// read-only mode is active. It keys off post status only — never a
-		// post-type primitive — so every type produces the identical 500 +
-		// message. Looping here would triple the runtime for no signal.
-		test( 'cannot open an archived post in the editor', async ( {
-			page,
-			requestUtils,
-		} ) => {
+		// Deliberately NOT parameterized over POST_TYPES: the read-only decision
+		// (Archive\ReadOnlyPolicy::applies_to()) keys off post status only —
+		// never a post-type primitive — so every type resolves identically.
+		// A role that can view the post gets the plugin's 500 + message from the
+		// load-post.php guard; a role that cannot gets core's own denial, so
+		// the response never discloses that the post is archived.
+		test( `cannot open an archived post in the editor and ${
+			MATRIX[ role ].canView
+				? 'is told why'
+				: 'is not told it is archived'
+		}`, async ( { page, requestUtils } ) => {
 			const post = await seedPost( requestUtils, {
 				title: uniqueTitle( `Matrix edit ${ role }` ),
 				status: 'publish',
@@ -377,12 +383,25 @@ for ( const role of Object.keys( MATRIX ) as MatrixRole[] ) {
 
 			const response = await page.goto( editUrl( post.id ) );
 
+			await expect( page.locator( '#editor' ) ).toHaveCount( 0 );
+
 			// Read-only mode is on for everybody — no role is an exception.
-			expect( response?.status() ).toBe( 500 );
+			if ( MATRIX[ role ].canView ) {
+				expect( response?.status() ).toBe( 500 );
+				await expect( page.locator( 'body' ) ).toContainText(
+					READ_ONLY_MESSAGE
+				);
+				return;
+			}
+
+			// Core's own denial, status included.
+			expect( response?.status() ).toBe( 403 );
 			await expect( page.locator( 'body' ) ).toContainText(
+				CORE_EDIT_DENIED
+			);
+			await expect( page.locator( 'body' ) ).not.toContainText(
 				READ_ONLY_MESSAGE
 			);
-			await expect( page.locator( '#editor' ) ).toHaveCount( 0 );
 		} );
 	} );
 }
@@ -453,6 +472,30 @@ test.describe( "roles: author on another author's content", () => {
 			await expect( page.getByText( title ) ).toHaveCount( 0 );
 		} );
 	}
+
+	// Not parameterized over POST_TYPES, for the same reason as the editor
+	// probe in the role loop above.
+	test( "does not learn that another author's post is archived by opening it in the editor", async ( {
+		page,
+		requestUtils,
+	} ) => {
+		const post = await seedPost( requestUtils, {
+			title: uniqueTitle( 'Matrix other-author edit' ),
+			status: 'publish',
+			author: 1,
+		} );
+		created.push( { id: post.id, type: 'posts' } );
+		await archivePost( requestUtils, post.id );
+
+		await page.goto( editUrl( post.id ) );
+
+		await expect( page.locator( 'body' ) ).toContainText(
+			CORE_EDIT_DENIED
+		);
+		await expect( page.locator( 'body' ) ).not.toContainText(
+			READ_ONLY_MESSAGE
+		);
+	} );
 
 	for ( const postType of POST_TYPES ) {
 		test( `${ postType.label }: sees no Archive or Unarchive row action on another author's posts`, async ( {

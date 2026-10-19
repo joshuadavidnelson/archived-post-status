@@ -60,4 +60,55 @@ class ReadOnlyPolicyTest extends TestCase {
 
 		$this->assertFalse( ReadOnlyPolicy::enabled() );
 	}
+
+	/**
+	 * Read-only mode on and the post archived: the post is read-only.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ReadOnlyPolicy::applies_to
+	 */
+	public function test_applies_to_is_true_for_archived_post_while_enabled() {
+		$post = new \WP_Post( array( 'ID' => 5, 'post_status' => 'archive' ) );
+
+		$this->assertTrue( ReadOnlyPolicy::applies_to( $post ) );
+	}
+
+	/**
+	 * Read-only mode off: an archived post is not read-only.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ReadOnlyPolicy::applies_to
+	 */
+	public function test_applies_to_is_false_for_archived_post_while_disabled() {
+		\WP_Mock::onFilter( 'aps_is_read_only' )
+			->with( true )
+			->reply( false );
+
+		$post = new \WP_Post( array( 'ID' => 5, 'post_status' => 'archive' ) );
+
+		$this->assertFalse( ReadOnlyPolicy::applies_to( $post ) );
+	}
+
+	/**
+	 * Read-only mode on: only the archived status is read-only.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ReadOnlyPolicy::applies_to
+	 */
+	public function test_applies_to_is_false_for_non_archived_post_while_enabled() {
+		$post = new \WP_Post( array( 'ID' => 5, 'post_status' => 'publish' ) );
+
+		$this->assertFalse( ReadOnlyPolicy::applies_to( $post ) );
+	}
+
+	/**
+	 * "Archived" is the resolved slug, not the literal `archive`.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ReadOnlyPolicy::applies_to
+	 */
+	public function test_applies_to_follows_the_filtered_archived_slug() {
+		\WP_Mock::onFilter( 'aps_post_status_slug' )
+			->with( 'archive' )
+			->reply( 'shelved' );
+
+		$this->assertTrue( ReadOnlyPolicy::applies_to( new \WP_Post( array( 'post_status' => 'shelved' ) ) ) );
+		$this->assertFalse( ReadOnlyPolicy::applies_to( new \WP_Post( array( 'post_status' => 'archive' ) ) ) );
+	}
 }

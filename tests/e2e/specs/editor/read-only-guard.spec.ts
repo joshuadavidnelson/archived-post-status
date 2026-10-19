@@ -5,7 +5,8 @@
  * editor is stopped with `wp_die()` and an exact message; the post-save
  * round-trip is redirected to the list table instead of re-rendering the
  * editor; and `action=unarchive` is always allowed through so the row-action
- * flow can complete.
+ * flow can complete. A user who cannot view the post gets core's own denial
+ * instead, so the plugin's message never discloses that the post is archived.
  *
  * The post-save redirect target is built by
  * `PostListUrlBuilder::for_post_type( $post->post_type, true )` from the
@@ -21,7 +22,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 /**
  * Internal dependencies
  */
-import { ARCHIVED_STATUS_SLUG } from '../../config/roles';
+import { ARCHIVED_STATUS_SLUG, storageStatePath } from '../../config/roles';
 import {
 	editUrl,
 	postListQuery,
@@ -195,5 +196,30 @@ test.describe( 'editor: read-only guard', () => {
 		expect( ( await postState( requestUtils, post.id ) ).post_status ).toBe(
 			'publish'
 		);
+	} );
+
+	test.describe( 'as a user who cannot view the post', () => {
+		test.use( { storageState: storageStatePath( 'subscriber' ) } );
+
+		test( 'opening an archived post in the editor shows core\'s denial, not the read-only message', async ( {
+			page,
+			requestUtils,
+		} ) => {
+			const post = await seedPost( requestUtils, {
+				title: uniqueTitle( 'Read only non-disclosure' ),
+				status: 'publish',
+			} );
+			created.push( { id: post.id, type: 'posts' } );
+			await archivePost( requestUtils, post.id );
+
+			await page.goto( editUrl( post.id ) );
+
+			await expect( page.locator( 'body' ) ).toContainText(
+				'Sorry, you are not allowed to edit this item.'
+			);
+			await expect( page.locator( 'body' ) ).not.toContainText(
+				READ_ONLY_MESSAGE
+			);
+		} );
 	} );
 } );

@@ -14,6 +14,9 @@
  *   1. archivable status + cannot archive → no `archive` entry.
  *   2. archive status + cannot unarchive  → no `unarchive` entry; edit/view kept.
  *   3. archive status + can unarchive but cannot view → `view` stripped + `unarchive` appended.
+ *
+ * Read-only mode is on unless a test turns it off: with no `aps_is_read_only`
+ * filter registered, WP_Mock returns the filter's default `true`.
  */
 
 use ArchivedPostStatus\Admin\RowActionPolicy;
@@ -195,6 +198,77 @@ class RowActionPolicyTest extends TestCase {
 		$this->assertArrayNotHasKey( 'inline hide-if-no-js', $result );
 		// Non-archive-related entries (trash) are untouched.
 		$this->assertArrayHasKey( 'trash', $result );
+	}
+
+	/**
+	 * Read-only mode off: an archived row the user can unarchive keeps Edit
+	 * and Quick Edit, and gains Unarchive.
+	 *
+	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
+	 */
+	public function test_for_post_keeps_edit_and_quick_edit_on_archived_row_when_read_only_off() {
+		$post_id = 17;
+		$this->configure_boundary( $post_id, true, true );
+		\WP_Mock::onFilter( 'aps_is_read_only' )
+			->with( true )
+			->reply( false );
+
+		$post = $this->createMockPost(
+			array(
+				'ID'          => $post_id,
+				'post_type'   => 'post',
+				'post_status' => 'archive',
+			)
+		);
+
+		$incoming = array(
+			'edit'                 => '<a>Edit</a>',
+			'inline hide-if-no-js' => '<a>Quick Edit</a>',
+			'view'                 => '<a>View</a>',
+			'trash'                => '<a>Trash</a>',
+		);
+
+		$result = RowActionPolicy::for_post( $post, $incoming );
+
+		$this->assertSame(
+			array( 'edit', 'inline hide-if-no-js', 'view', 'trash', 'unarchive' ),
+			array_keys( $result )
+		);
+	}
+
+	/**
+	 * Read-only mode off does not change the view rule: a user who cannot
+	 * view archived content still loses `view`, and keeps Edit and Quick Edit.
+	 *
+	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
+	 */
+	public function test_for_post_still_strips_view_when_read_only_off_and_user_cannot_view() {
+		$post_id = 18;
+		$this->configure_boundary( $post_id, true, false );
+		\WP_Mock::onFilter( 'aps_is_read_only' )
+			->with( true )
+			->reply( false );
+
+		$post = $this->createMockPost(
+			array(
+				'ID'          => $post_id,
+				'post_type'   => 'post',
+				'post_status' => 'archive',
+			)
+		);
+
+		$incoming = array(
+			'edit'                 => '<a>Edit</a>',
+			'inline hide-if-no-js' => '<a>Quick Edit</a>',
+			'view'                 => '<a>View</a>',
+		);
+
+		$result = RowActionPolicy::for_post( $post, $incoming );
+
+		$this->assertSame(
+			array( 'edit', 'inline hide-if-no-js', 'unarchive' ),
+			array_keys( $result )
+		);
 	}
 
 	/**
