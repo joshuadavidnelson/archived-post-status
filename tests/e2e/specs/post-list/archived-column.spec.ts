@@ -18,6 +18,11 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { ARCHIVED_STATUS_SLUG } from '../../config/roles';
 import { postListQuery, rowLocator } from '../../config/admin';
 import {
+	FIXTURE_TOGGLES,
+	resetFixtures,
+	setFixtures,
+} from '../../config/fixtures';
+import {
 	archivePost,
 	deletePosts,
 	POST_TYPES,
@@ -144,6 +149,9 @@ test.describe( 'post list: archived column', () => {
 	test.afterEach( async ( { requestUtils } ) => {
 		await deleteCreated( requestUtils, created.splice( 0 ) );
 		await deleteCreatedUsers( requestUtils, createdUsers.splice( 0 ) );
+		await resetFixtures( requestUtils, [
+			FIXTURE_TOGGLES.disableArchiveMeta,
+		] );
 	} );
 
 	// The three tests below loop every {@link POST_TYPES} entry:
@@ -243,6 +251,43 @@ test.describe( 'post list: archived column', () => {
 			await expect( cell.locator( '.aps-archive-datetime' ) ).toHaveText(
 				FIXED_TIMESTAMP_DISPLAY
 			);
+		} );
+	}
+
+	// `aps_enable_archive_meta` is the single switch for archive metadata:
+	// `Plugin::hookables()` omits the column and its sort along with the
+	// listener, so the archived view renders core's columns only. One test
+	// per post type: the column registers per type, so a gate that missed a
+	// type would leave an empty column behind there.
+	for ( const postType of POST_TYPES ) {
+		test( `${ postType.label }: the column is absent when archive meta is disabled`, async ( {
+			admin,
+			page,
+			requestUtils,
+		} ) => {
+			await setFixtures( requestUtils, {
+				[ FIXTURE_TOGGLES.disableArchiveMeta ]: true,
+			} );
+
+			const post = await seedPost( requestUtils, {
+				title: uniqueTitle( `Column disabled ${ postType.key }` ),
+				status: 'publish',
+				type: postType.restBase,
+			} );
+			created.push( { id: post.id, type: postType.restBase } );
+			await archivePost( requestUtils, post.id );
+
+			await admin.visitAdminPage(
+				'edit.php',
+				postListQuery( {
+					postType: postType.queryArg,
+					postStatus: ARCHIVED_STATUS_SLUG,
+				} )
+			);
+
+			await expect( rowLocator( page, post.id ) ).toBeVisible();
+			await expect( page.locator( `th#${ COLUMN_KEY }` ) ).toHaveCount( 0 );
+			await expect( page.locator( 'th#date' ) ).toHaveCount( 1 );
 		} );
 	}
 

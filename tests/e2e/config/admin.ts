@@ -58,10 +58,11 @@ export function postListQuery(
  * `wp_admin_notice()` is called with `id => message`, so the container id is
  * the stable hook regardless of the notice classes WordPress adds around it.
  *
- * More than one can be present: core's own bulk-message block on `edit.php`
- * also renders `id="message"` whenever it recognises a counter in the URL
- * (`locked` is shared vocabulary), so callers should reach for
- * {@link noticeWith} rather than asserting on this locator directly.
+ * More than one can be present (any plugin or core block that renders an
+ * `id="message"` notice on `edit.php`), so callers should reach for
+ * {@link noticeWith} rather than asserting on this locator directly. The
+ * plugin's own lock bucket is `aps_locked`, never core's bare `locked`, so
+ * core's lock notice cannot join it.
  *
  * @param page Page under test.
  */
@@ -134,10 +135,12 @@ export async function selectRows( page: Page, ids: number[] ): Promise< void > {
  * Choose a bulk action, apply it, and return the result counters.
  *
  * The counters come from the `Location` header of the redirect the bulk
- * handler produced, NOT from `page.url()`: `wp_removable_query_args()`
- * (wp-includes/functions.php) lists `ids`, `locked` and `skipped`, and the
- * admin strips every listed argument out of the visible URL with
- * `history.replaceState()` once the page has rendered. The redirect target is
+ * handler produced, NOT from `page.url()`: the admin strips every argument
+ * listed by `removable_query_args` out of the visible URL with
+ * `history.replaceState()` once the page has rendered. Core's
+ * `wp_removable_query_args()` (wp-includes/functions.php) lists `ids`; the
+ * plugin's filter on it (`PostList::query_vars()`) covers the rest, including
+ * `aps_locked` and `aps_skipped`. The redirect target is
  * what `Admin\BulkActionResult::apply_to_url()` actually composed, so it is the
  * contract worth pinning — and the only place the stripped counters can still
  * be observed.

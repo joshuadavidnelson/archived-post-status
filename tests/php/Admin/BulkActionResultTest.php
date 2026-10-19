@@ -98,13 +98,13 @@ class BulkActionResultTest extends TestCase {
 		$this->assertContains( array( 'ids', '7,8' ), $captured );
 		// … and no locked arg is appended when that counter is 0.
 		foreach ( $captured as $pair ) {
-			$this->assertNotSame( 'locked', $pair[0] );
+			$this->assertNotSame( 'aps_locked', $pair[0] );
 		}
 		$this->assertStringContainsString( 'archived=2', $final_url );
 	}
 
 	/**
-	 * apply_to_url() includes 'locked=N' when at least one locked post was
+	 * apply_to_url() includes 'aps_locked=N' when at least one locked post was
 	 * recorded. The unarchive action contributes its own query_arg ('unarchived').
 	 *
 	 * @covers ArchivedPostStatus\Admin\BulkActionResult::apply_to_url
@@ -125,7 +125,7 @@ class BulkActionResultTest extends TestCase {
 		$result->apply_to_url( 'http://example.test/wp-admin/edit.php', ArchiveAction::Unarchive );
 
 		$this->assertContains( array( 'unarchived', 1 ), $captured );
-		$this->assertContains( array( 'locked', 2 ), $captured );
+		$this->assertContains( array( 'aps_locked', 2 ), $captured );
 		$this->assertContains( array( 'ids', '5' ), $captured );
 	}
 
@@ -148,9 +148,9 @@ class BulkActionResultTest extends TestCase {
 
 		$result->apply_to_url( 'http://example.test/wp-admin/edit.php', ArchiveAction::Archive );
 
-		// 'archived=0' is always added; 'locked=1' is added; 'ids' is NOT.
+		// 'archived=0' is always added; 'aps_locked=1' is added; 'ids' is NOT.
 		$this->assertContains( array( 'archived', 0 ), $captured );
-		$this->assertContains( array( 'locked', 1 ), $captured );
+		$this->assertContains( array( 'aps_locked', 1 ), $captured );
 		foreach ( $captured as $pair ) {
 			$this->assertNotSame( 'ids', $pair[0] );
 		}
@@ -218,7 +218,7 @@ class BulkActionResultTest extends TestCase {
 
 	/**
 	 * apply_to_url() emits the per-bucket query args AND an aggregate
-	 * `skipped=N` arg when any reason bucket is non-zero. Documents the
+	 * `aps_skipped=N` arg when any reason bucket is non-zero. Documents the
 	 * URL contract NoticeBuilder consumes for the "X skipped"
 	 * banner.
 	 *
@@ -246,9 +246,9 @@ class BulkActionResultTest extends TestCase {
 		$this->assertSame( 1, $captured['denied'] ?? null );
 		$this->assertSame( 1, $captured['not_found'] ?? null );
 		$this->assertSame( 1, $captured['wrong_status'] ?? null );
-		$this->assertSame( 1, $captured['locked'] ?? null );
+		$this->assertSame( 1, $captured['aps_locked'] ?? null );
 		// Aggregate: denied + not_found + wrong_status + locked = 4.
-		$this->assertSame( 4, $captured['skipped'] ?? null );
+		$this->assertSame( 4, $captured['aps_skipped'] ?? null );
 	}
 
 	// -----------------------------------------------------------------------
@@ -349,8 +349,8 @@ class BulkActionResultTest extends TestCase {
 		$this->assertSame(
 			array(
 				array( 'archived', 2 ),
-				array( 'skipped', 4 ),
-				array( 'locked', 1 ),
+				array( 'aps_skipped', 4 ),
+				array( 'aps_locked', 1 ),
 				array( 'denied', 1 ),
 				array( 'not_found', 1 ),
 				array( 'wrong_status', 1 ),
@@ -361,7 +361,7 @@ class BulkActionResultTest extends TestCase {
 		);
 
 		$this->assertSame(
-			'http://example.test/wp-admin/edit.php&archived=2&skipped=4&locked=1&denied=1&not_found=1&wrong_status=1&ids=1,2',
+			'http://example.test/wp-admin/edit.php&archived=2&aps_skipped=4&aps_locked=1&denied=1&not_found=1&wrong_status=1&ids=1,2',
 			$final_url
 		);
 	}

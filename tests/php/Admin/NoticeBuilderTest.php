@@ -298,7 +298,7 @@ class NoticeBuilderTest extends TestCase {
 	// -----------------------------------------------------------------------
 	//
 	// `build_notices( string $post_type )` reads the `archived`,
-	// `unarchived`, `locked`, `ids` query vars and assembles
+	// `unarchived`, `ids`, `aps_skipped` and reason-bucket query vars and assembles
 	// the corresponding notice strings in order. Returns an empty array
 	// when no counters are set. The render layer in `Notices::display_notices`
 	// then concatenates and emits the array.
@@ -318,8 +318,8 @@ class NoticeBuilderTest extends TestCase {
 
 	/**
 	 * `archived=1`, `ids=123` → exactly one notice in the array (the
-	 * archive notice). The locked branch must NOT contribute because its
-	 * counter is absent.
+	 * archive notice). No skip notice is added because every skip counter
+	 * is absent.
 	 *
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
 	 */
@@ -329,13 +329,15 @@ class NoticeBuilderTest extends TestCase {
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'unarchived', false )->andReturn( false );
 		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'locked', false )->andReturn( false );
+			->with( 'aps_locked', false )->andReturn( false );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'denied', false )->andReturn( false );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'not_found', false )->andReturn( false );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'wrong_status', false )->andReturn( false );
+		\WP_Mock::userFunction( 'get_query_var' )
+			->with( 'aps_skipped', false )->andReturn( false );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'ids', false )->andReturn( '123' );
 
@@ -349,75 +351,24 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * the denied / not_found / wrong_status query vars
-	 * each contribute their own translation-ready notice line. The
-	 * builder NEVER performs capability checks — the denied count
-	 * arrives pre-computed from BulkActionHandler.
+	 * Answer `get_query_var()` from a name => value map; anything absent reads
+	 * as `false`, the default the builder passes.
 	 *
-	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
+	 * @param array<string, mixed> $vars Query var values.
 	 */
-	public function test_build_notices_emits_per_bucket_notices_for_phase_1_reason_buckets() {
+	private function stubQueryVars( array $vars ): void {
 		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'archived', false )->andReturn( false );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'unarchived', false )->andReturn( false );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'locked', false )->andReturn( false );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'denied', false )->andReturn( '2' );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'not_found', false )->andReturn( '1' );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'wrong_status', false )->andReturn( '3' );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'ids', false )->andReturn( false );
-
-		\WP_Mock::userFunction( '_n' )->andReturnUsing(
-			static function ( $singular, $plural, $count ) {
-				return 1 === (int) $count ? $singular : $plural;
-			}
-		);
-		\WP_Mock::userFunction( 'number_format_i18n' )
-			->andReturnUsing( static fn( $n ) => (string) $n );
-
-		$result = $this->builder->build_notices( 'post' );
-
-		$this->assertCount( 3, $result, 'Expect one notice per non-zero reason bucket' );
-		// Order: denied → not_found → wrong_status (matches the order
-		// the SUT writes them in build_notices()).
-		$joined = implode( ' | ', $result );
-		$this->assertStringContainsString( 'not allowed', $joined );
-		$this->assertStringContainsString( 'no longer exists', $joined );
-		$this->assertStringContainsString( 'status is not eligible', $joined );
+			->andReturnUsing( static fn( $name, $default ) => $vars[ $name ] ?? $default );
 	}
 
 	/**
-	 * Three counters set (archived, unarchived, locked) → three notice
-	 * strings in the returned array, in the documented order. The order
-	 * matters because `Notices::render_notices` joins them with a single
-	 * space and the user reads them top-to-bottom.
+	 * Stub the translation and list-joining boundary used by the skip notice.
+	 * `wp_sprintf( '%l', … )` is joined with ", " so assertions read plainly,
+	 * unless the caller supplies its own joiner.
 	 *
-	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
+	 * @param callable|null $join Receives the format and the list.
 	 */
-	public function test_build_notices_returns_three_notices_when_archived_unarchived_and_locked_set() {
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'archived', false )->andReturn( '2' );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'unarchived', false )->andReturn( '1' );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'locked', false )->andReturn( '3' );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'denied', false )->andReturn( false );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'not_found', false )->andReturn( false );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'wrong_status', false )->andReturn( false );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'ids', false )->andReturn( '10,20' );
-
-		// Cover both _n branches: build_archive sees count=2 (plural),
-		// build_unarchive sees count=1 (singular), locked sees its own
-		// count. Return the singular/plural based on count.
+	private function stubSkipNoticeBoundary( ?callable $join = null ): void {
 		\WP_Mock::userFunction( '_n' )->andReturnUsing(
 			static function ( $singular, $plural, $count ) {
 				return 1 === (int) $count ? $singular : $plural;
@@ -425,27 +376,294 @@ class NoticeBuilderTest extends TestCase {
 		);
 		\WP_Mock::userFunction( 'number_format_i18n' )
 			->andReturnUsing( static fn( $n ) => (string) $n );
+		\WP_Mock::userFunction( 'wp_sprintf' )
+			->andReturnUsing( $join ?? static fn( $format, $list ) => implode( ', ', $list ) );
+	}
 
-		// Archive-notice undo-anchor boundary stubs.
-		\WP_Mock::userFunction( 'admin_url' )
-			->andReturnUsing( static fn( $path ) => 'http://example.com/wp-admin/' . ltrim( (string) $path, '/' ) );
-		\WP_Mock::userFunction( 'wp_nonce_url' )
-			->andReturnUsing( static fn( $url ) => $url . '&_wpnonce=test' );
-		\WP_Mock::userFunction( '__' )
-			->with( 'Undo', 'archived-post-status' )->andReturn( 'Undo' );
-		\WP_Mock::userFunction( 'esc_url' )
-			->andReturnUsing( static fn( $url ) => (string) $url );
+	/**
+	 * One reason: a single skip notice led by the total, then the reason.
+	 *
+	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
+	 */
+	public function test_build_notices_renders_one_skip_notice_for_a_single_reason() {
+		$this->stubQueryVars( array( 'aps_locked' => '1', 'aps_skipped' => '1' ) );
+		$this->stubSkipNoticeBoundary();
 
-		// Unarchive-notice edit-link boundary stubs (single-id case: ids=10,20
-		// has count(parse_ids)=2, so edit-link branch is skipped — but
-		// unarchive count param is 1, which triggers `_n` singular form).
-		// No current_user_can / get_post_type stubs needed: count(ids)=2 ≠ 1.
+		$this->assertSame(
+			array( '1 post skipped: 1 is locked by another user.' ),
+			$this->builder->build_notices( 'post' )
+		);
+	}
+
+	/**
+	 * Every reason together: still ONE notice, led by the `aps_skipped` total,
+	 * with the breakdown in bucket order (locked, denied, not_found,
+	 * wrong_status) no matter the order the query vars arrive in.
+	 *
+	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
+	 */
+	public function test_build_notices_combines_every_reason_into_one_notice_in_bucket_order() {
+		$this->stubQueryVars(
+			array(
+				'wrong_status' => '3',
+				'not_found'    => '1',
+				'denied'       => '2',
+				'aps_locked'   => '1',
+				'aps_skipped'  => '7',
+			)
+		);
+		$this->stubSkipNoticeBoundary();
+
+		$this->assertSame(
+			array(
+				'7 posts skipped: 1 is locked by another user, 2 you are not allowed to change, 1 no longer exists or is unsupported, 3 have an ineligible status.',
+			),
+			$this->builder->build_notices( 'post' )
+		);
+	}
+
+	/**
+	 * Zero-count reasons (a literal `0` or junk in the URL) never appear in
+	 * the breakdown.
+	 *
+	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
+	 */
+	public function test_build_notices_omits_zero_count_reasons() {
+		$this->stubQueryVars(
+			array(
+				'aps_locked'  => '0',
+				'denied'      => '2',
+				'not_found'   => 'abc',
+				'aps_skipped' => '2',
+			)
+		);
+		$this->stubSkipNoticeBoundary();
+
+		$this->assertSame(
+			array( '2 posts skipped: 2 you are not allowed to change.' ),
+			$this->builder->build_notices( 'post' )
+		);
+	}
+
+	/**
+	 * The breakdown goes through `wp_sprintf( '%l', … )` so a translation
+	 * controls the list separators.
+	 *
+	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
+	 */
+	public function test_build_notices_joins_the_breakdown_with_wp_sprintf_list_placeholder() {
+		$this->stubQueryVars( array( 'aps_locked' => '1', 'denied' => '1', 'aps_skipped' => '2' ) );
+		$calls = array();
+		$this->stubSkipNoticeBoundary(
+			static function ( $format, $list ) use ( &$calls ) {
+				$calls[] = array( $format, $list );
+				return 'JOINED';
+			}
+		);
+
+		$this->assertSame(
+			array( '2 posts skipped: JOINED.' ),
+			$this->builder->build_notices( 'post' )
+		);
+		$this->assertSame(
+			array( array( '%l', array( '1 is locked by another user', '1 you are not allowed to change' ) ) ),
+			$calls
+		);
+	}
+
+	/**
+	 * A hand-edited URL with reasons but no (or a zero) `aps_skipped` total: the
+	 * lead count is the sum of the reason buckets.
+	 *
+	 * @dataProvider missing_skipped_total_provider
+	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
+	 *
+	 * @param array<string, string> $extra Extra query vars (the `aps_skipped` shapes).
+	 */
+	public function test_build_notices_leads_with_the_bucket_sum_when_skipped_is_absent_or_zero( array $extra ) {
+		$this->stubQueryVars( array_merge( array( 'aps_locked' => '1', 'denied' => '2' ), $extra ) );
+		$this->stubSkipNoticeBoundary();
+
+		$this->assertSame(
+			array( '3 posts skipped: 1 is locked by another user, 2 you are not allowed to change.' ),
+			$this->builder->build_notices( 'post' )
+		);
+	}
+
+	/**
+	 * @return array<string, array{0: array<string, string>}>
+	 */
+	public function missing_skipped_total_provider(): array {
+		return array(
+			'aps_skipped absent' => array( array() ),
+			'aps_skipped zero'   => array( array( 'aps_skipped' => '0' ) ),
+		);
+	}
+
+	/**
+	 * A positive `aps_skipped` total leads the notice even when it disagrees
+	 * with the bucket sum (3 here).
+	 *
+	 * @dataProvider disagreeing_skipped_total_provider
+	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
+	 *
+	 * @param string $total    The `aps_skipped` value.
+	 * @param string $expected The rendered notice.
+	 */
+	public function test_build_notices_leads_with_the_skipped_total_over_the_bucket_sum( string $total, string $expected ) {
+		$this->stubQueryVars(
+			array(
+				'aps_locked'  => '1',
+				'denied'      => '2',
+				'aps_skipped' => $total,
+			)
+		);
+		$this->stubSkipNoticeBoundary();
+
+		$this->assertSame( array( $expected ), $this->builder->build_notices( 'post' ) );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public function disagreeing_skipped_total_provider(): array {
+		return array(
+			'smaller than the sum' => array( '1', '1 post skipped: 1 is locked by another user, 2 you are not allowed to change.' ),
+			'larger than the sum'  => array( '5', '5 posts skipped: 1 is locked by another user, 2 you are not allowed to change.' ),
+		);
+	}
+
+	/**
+	 * Every count in the skip notice goes through `number_format_i18n()`: the
+	 * lead (with and without a breakdown) and each reason.
+	 *
+	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_skipped_notice
+	 */
+	public function test_build_skipped_notice_formats_every_count_for_the_locale() {
+		\WP_Mock::userFunction( '_n' )->andReturnUsing(
+			static fn( $singular, $plural, $count ) => 1 === (int) $count ? $singular : $plural
+		);
+		\WP_Mock::userFunction( 'number_format_i18n' )
+			->andReturnUsing( static fn( $n ) => "#{$n}" );
+		\WP_Mock::userFunction( 'wp_sprintf' )
+			->andReturnUsing( static fn( $format, $list ) => implode( ', ', $list ) );
+
+		$this->assertSame(
+			'#5 posts skipped: #2 are locked by another user.',
+			$this->builder->build_skipped_notice( 5, array( 'aps_locked' => 2 ) )
+		);
+		$this->assertSame( '#5 posts skipped.', $this->builder->build_skipped_notice( 5, array() ) );
+	}
+
+	/**
+	 * `aps_skipped` present and no reason buckets: the lead renders alone.
+	 *
+	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
+	 */
+	public function test_build_notices_renders_the_lead_alone_when_skipped_has_no_buckets() {
+		$this->stubQueryVars( array( 'aps_skipped' => '4' ) );
+		$this->stubSkipNoticeBoundary();
+		\WP_Mock::userFunction( 'wp_sprintf' )->never();
+
+		$this->assertSame(
+			array( '4 posts skipped.' ),
+			$this->builder->build_notices( 'post' )
+		);
+	}
+
+	/**
+	 * Core's Bulk Edit redirect (`updated`, `skipped`, `locked`) is core's own
+	 * vocabulary: the plugin renders nothing for it.
+	 *
+	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
+	 */
+	public function test_build_notices_ignores_cores_bulk_edit_args() {
+		$this->stubQueryVars(
+			array(
+				'updated' => '0',
+				'skipped' => '2',
+				'locked'  => '1',
+			)
+		);
+		$this->stubSkipNoticeBoundary();
+
+		$this->assertSame( array(), $this->builder->build_notices( 'post' ) );
+	}
+
+	/**
+	 * Junk counters (non-numeric, negative, array) produce no skip notice and
+	 * no error.
+	 *
+	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
+	 */
+	public function test_build_notices_ignores_unusable_skip_counters() {
+		$this->stubQueryVars(
+			array(
+				'aps_skipped' => 'lots',
+				'aps_locked'  => '-3',
+				'denied'      => array(),
+			)
+		);
+		$this->stubSkipNoticeBoundary();
+
+		$this->assertSame( array(), $this->builder->build_notices( 'post' ) );
+	}
+
+	/**
+	 * A reason name that is not a skip bucket contributes no fragment, so the
+	 * lead renders alone rather than with an empty breakdown.
+	 *
+	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_skipped_notice
+	 */
+	public function test_build_skipped_notice_ignores_unknown_reasons() {
+		$this->stubSkipNoticeBoundary();
+
+		$this->assertSame(
+			'2 posts skipped.',
+			$this->builder->build_skipped_notice( 2, array( 'bogus' => 2 ) )
+		);
+	}
+
+	/**
+	 * Singular forms: one skipped post with one reason.
+	 *
+	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_skipped_notice
+	 */
+	public function test_build_skipped_notice_uses_singular_forms_for_a_count_of_one() {
+		$this->stubSkipNoticeBoundary();
+
+		$this->assertSame(
+			'1 post skipped: 1 no longer exists or is unsupported.',
+			$this->builder->build_skipped_notice( 1, array( 'not_found' => 1 ) )
+		);
+	}
+
+	/**
+	 * Archived + unarchived + skips → three notices in the documented order,
+	 * the skip notice last, led by the bucket sum when no total is present.
+	 * `Notices::render_notices` joins them with a single space and the user
+	 * reads them top-to-bottom.
+	 *
+	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
+	 */
+	public function test_build_notices_returns_archived_unarchived_and_one_skip_notice() {
+		$this->stubQueryVars(
+			array(
+				'archived'   => '2',
+				'unarchived' => '1',
+				'aps_locked' => '3',
+				'ids'        => '10,20',
+			)
+		);
+		$this->stubArchiveNoticeBoundary();
+		\WP_Mock::userFunction( 'wp_sprintf' )
+			->andReturnUsing( static fn( $format, $list ) => implode( ', ', $list ) );
 
 		$result = $this->builder->build_notices( 'post' );
 
 		$this->assertCount( 3, $result );
 		$this->assertStringContainsString( 'moved to the Archive', $result[0] );
 		$this->assertStringContainsString( 'restored from the Archive', $result[1] );
-		$this->assertStringContainsString( 'somebody is editing', $result[2] );
+		$this->assertSame( '3 posts skipped: 3 are locked by another user.', $result[2] );
 	}
 }

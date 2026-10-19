@@ -31,11 +31,11 @@ class NoticeQueryArgTest extends TestCase {
 		$this->assertSame( 'archived', NoticeQueryArg::Archived->value );
 		$this->assertSame( 'unarchived', NoticeQueryArg::Unarchived->value );
 		$this->assertSame( 'ids', NoticeQueryArg::Ids->value );
-		$this->assertSame( 'locked', NoticeQueryArg::Locked->value );
+		$this->assertSame( 'aps_locked', NoticeQueryArg::Locked->value );
 		$this->assertSame( 'denied', NoticeQueryArg::Denied->value );
 		$this->assertSame( 'not_found', NoticeQueryArg::NotFound->value );
 		$this->assertSame( 'wrong_status', NoticeQueryArg::WrongStatus->value );
-		$this->assertSame( 'skipped', NoticeQueryArg::Skipped->value );
+		$this->assertSame( 'aps_skipped', NoticeQueryArg::Skipped->value );
 	}
 
 	/**
@@ -52,11 +52,11 @@ class NoticeQueryArgTest extends TestCase {
 				'archived',
 				'unarchived',
 				'ids',
-				'locked',
+				'aps_locked',
 				'denied',
 				'not_found',
 				'wrong_status',
-				'skipped',
+				'aps_skipped',
 			),
 			NoticeQueryArg::values()
 		);

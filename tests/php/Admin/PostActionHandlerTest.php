@@ -780,9 +780,10 @@ class PostActionHandlerTest extends TestCase {
 		\WP_Mock::userFunction( 'admin_url' )
 			->with( 'edit.php' )
 			->andReturn( 'http://example.com/wp-admin/edit.php' );
+		\WP_Mock::userFunction( 'wp_removable_query_args' )->andReturn( array( 'locked' ) );
 		\WP_Mock::userFunction( 'remove_query_arg' )
 			->with(
-				array( 'archived', 'unarchived', 'ids', 'locked', 'denied', 'not_found', 'wrong_status', 'skipped' ),
+				array( 'archived', 'unarchived', 'ids', 'aps_locked', 'denied', 'not_found', 'wrong_status', 'aps_skipped', 'locked' ),
 				'http://example.com/wp-admin/edit.php'
 			)
 			->andReturn( 'http://example.com/wp-admin/edit.php' );
@@ -880,9 +881,10 @@ class PostActionHandlerTest extends TestCase {
 		\WP_Mock::userFunction( 'admin_url' )
 			->with( 'edit.php' )
 			->andReturn( 'http://example.com/wp-admin/edit.php' );
+		\WP_Mock::userFunction( 'wp_removable_query_args' )->andReturn( array( 'locked' ) );
 		\WP_Mock::userFunction( 'remove_query_arg' )
 			->with(
-				array( 'archived', 'unarchived', 'ids', 'locked', 'denied', 'not_found', 'wrong_status', 'skipped' ),
+				array( 'archived', 'unarchived', 'ids', 'aps_locked', 'denied', 'not_found', 'wrong_status', 'aps_skipped', 'locked' ),
 				'http://example.com/wp-admin/edit.php'
 			)
 			->andReturn( 'http://example.com/wp-admin/edit.php' );

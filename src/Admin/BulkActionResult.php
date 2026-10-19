@@ -11,13 +11,12 @@ use ArchivedPostStatus\Archive\ArchiveAction;
  * Accumulates the results of a bulk archive/unarchive operation and
  * produces the redirect URL with appropriate query args.
  *
- * Reason-bucketed counters (denied / not_found / wrong_status) let
+ * Reason-bucketed counters (locked / denied / not_found / wrong_status) let
  * {@see BulkActionHandler} continue a batch on per-item failure instead of
  * calling wp_die() mid-loop.
  *
- * The `skipped=N` aggregate is emitted but never displayed — {@see NoticeBuilder}
- * renders one notice per individual bucket. It stays in the URL pending a
- * decision on whether an aggregate notice should exist.
+ * The `aps_skipped=N` aggregate leads the combined skip notice {@see NoticeBuilder}
+ * renders; the individual buckets provide its per-reason breakdown.
  *
  * @since 0.4.0
  */
@@ -111,7 +110,7 @@ final class BulkActionResult {
 	 * Apply result counts to a redirect URL as query args.
 	 *
 	 * Adds the action's query arg (e.g. 'archived=3'), the non-zero skip
-	 * buckets, an aggregate `skipped=N`, and 'ids'.
+	 * buckets, an aggregate `aps_skipped=N`, and 'ids'.
 	 *
 	 * 'ids' is dropped once the count exceeds {@see MAX_IDS_IN_URL}.
 	 * {@see NoticeBuilder} already renders a count-only notice when `ids` is

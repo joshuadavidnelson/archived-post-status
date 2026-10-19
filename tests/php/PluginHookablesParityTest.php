@@ -90,6 +90,39 @@ class PluginHookablesParityTest extends TestCase {
 	}
 
 	/**
+	 * With archive meta disabled in admin, the composition is the canonical
+	 * list minus exactly the three archive-meta hookables, order preserved.
+	 *
+	 * @covers ArchivedPostStatus\Plugin::hookables
+	 */
+	public function test_hookables_in_admin_with_archive_meta_disabled_drop_only_the_meta_hookables() {
+		$with_meta = array_map(
+			static fn( $hookable ) => $hookable::class,
+			$this->invoke_hookables_under_admin_and_archive_meta()
+		);
+
+		\WP_Mock::onFilter( 'aps_enable_archive_meta' )->with( true )->reply( false );
+
+		$method = new ReflectionMethod( ArchivedPostStatus\Plugin::class, 'hookables' );
+		$method->setAccessible( true );
+		$without_meta = array_map(
+			static fn( $hookable ) => $hookable::class,
+			$method->invoke( new ArchivedPostStatus\Plugin( '0.4.0' ) )
+		);
+
+		$meta_hookables = array(
+			ArchivedPostStatus\Archive\ArchiveMetaListener::class,
+			ArchivedPostStatus\Admin\ArchiveColumn::class,
+			ArchivedPostStatus\Admin\ArchiveColumnSort::class,
+		);
+
+		$this->assertSame(
+			array_values( array_diff( $with_meta, $meta_hookables ) ),
+			$without_meta
+		);
+	}
+
+	/**
 	 * Pins two things about `Plugin::hookables()` under the canonical
 	 * (admin + archive-meta-enabled) composition: the FQCN order of the
 	 * returned hookables, and the fixed-shape hook descriptor tuples for
