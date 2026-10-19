@@ -14,7 +14,8 @@ The same rule applies to the REST API. A request for an archived post is denied 
 
 When you filter the Posts screen to "Archived," the Date column is replaced by a sortable
 **Archived** column showing who archived each post and when. Click the column header to
-sort by archive date.
+sort by archive date. Turning off archive metadata with `aps_enable_archive_meta` removes
+the column. See [Archive Metadata](../extending-the-plugin/archive-metadata.md).
 
 Three cases show something other than a name:
 

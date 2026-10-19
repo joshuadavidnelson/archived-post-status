@@ -38,7 +38,9 @@ Posts screen to find them.
 
 **Archived posts are genuinely read-only.** 0.3.x hid the edit links with JavaScript,
 which meant anyone who knew the URL could still edit the post. 0.4.0 blocks editing on
-the server. To edit an archived post, unarchive it first.
+the server. To edit an archived post, unarchive it first. If your site returns `false`
+from the `aps_is_read_only` filter, archived posts stay editable and keep their Edit and
+Quick Edit links.
 
 **Only public post types can be archived.** 0.3.x allowed the Archived status on any post
 type that was not explicitly excluded, including non-public ones. If you were archiving a

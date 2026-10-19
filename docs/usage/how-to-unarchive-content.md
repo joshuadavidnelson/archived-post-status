@@ -41,7 +41,7 @@ To unarchive content in bulk:
 
 <figure><img src="../.gitbook/assets/bulk-unarchive.gif" alt=""><figcaption><p>Unarchive content in bulk</p></figcaption></figure>
 
-If some of the selected posts cannot be unarchived, they are skipped and the rest still go through. A follow-up notice says how many were skipped and why: someone else is editing the post, you do not have permission for it, it no longer exists, or it is not actually archived.
+If some of the selected posts cannot be unarchived, they are skipped and the rest still go through. One follow-up notice gives the number skipped, then the count for each reason. For example: "2 posts skipped: 1 is locked by another user and 1 has an ineligible status." The reasons are that someone else is editing the post, you are not allowed to change it, or it has an ineligible status. The last covers a post that is not archived, no longer exists, is declined by the `aps_pre_unarchive_post` filter, or fails to save.
 
 #### Note on Quick Edit
 

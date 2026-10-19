@@ -88,11 +88,10 @@ correctly returns `false` for it now. See [PHP Functions](functions.md).
 
 ### Post types with custom capabilities
 
-If your post type registers its own `capability_type` along with `map_meta_cap => false`,
-WordPress uses that type's own capabilities instead of the generic post ones. The plugin
-follows suit. For a post type registered with `'capability_type' => 'book'`, the archive
-and unarchive checks resolve to `edit_books` and `edit_others_books` rather than
-`edit_posts` and `edit_others_posts`.
+If your post type registers its own `capability_type`, WordPress uses that type's own
+capabilities instead of the generic post ones. The plugin follows suit. For a post type
+registered with `'capability_type' => 'book'`, the archive and unarchive checks resolve to
+`edit_books` and `edit_others_books` rather than `edit_posts` and `edit_others_posts`.
 
 So when granting a role access to archive that post type, grant the post type's own
 capabilities. You can override the check entirely with `aps_default_archive_capability`
