@@ -1,8 +1,12 @@
 name: Plugin asset/readme update
 
-# Syncs readme.txt and .wordpress-org assets to the plugin's SVN trunk.
-# Scoped to the files it actually ships so ordinary code commits to
-# stable do not invoke a credentialed write to WordPress.org.
+# Fallback that syncs readme.txt and .wordpress-org assets to the plugin's
+# SVN trunk for readme- or asset-only changes. Scoped to the files it ships
+# so ordinary code commits to stable do not invoke a credentialed write to
+# WordPress.org. A push that changes the readme's Stable tag is a release,
+# which deploy.yml ships (code, readme and assets) from the tag; this
+# workflow skips it, and uploads only when the guard answers skip=false.
+# Pushes touching only docs/ trigger neither workflow.
 on:
   push:
     branches:
@@ -24,8 +28,20 @@ jobs:
     steps:
       - name: "Checkout"
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: "Skip release pushes"
+        id: guard
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # An empty BEFORE would make `git show ":readme.txt"` read the index copy.
+          [ -n "$BEFORE" ] && git show "$BEFORE:readme.txt" > "$RUNNER_TEMP/readme-before.txt" 2>/dev/null || : > "$RUNNER_TEMP/readme-before.txt"
+          node .github/scripts/stable-tag-guard.js "$RUNNER_TEMP/readme-before.txt" readme.txt
 
       - name: WordPress.org plugin asset/readme update
+        if: steps.guard.outputs.skip == 'false'
         uses: 10up/action-wordpress-plugin-asset-update@2.2.0
         env:
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
