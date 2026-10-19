@@ -115,14 +115,15 @@ test.describe( 'settings: read-only mode', () => {
 		await expect( row.locator( '.row-actions .edit' ) ).toHaveCount( 0 );
 		await expect( row.locator( '.row-actions .inline' ) ).toHaveCount( 0 );
 
-		// Read-only off: the title link returns (RowActionPolicy still
-		// strips the Edit/Quick Edit row actions for archived rows).
+		// Read-only off: the title link, Edit and Quick Edit all return.
 		await setPluginSettings( requestUtils, false );
 		await admin.visitAdminPage(
 			'edit.php',
 			postListQuery( { postStatus: 'archive' } )
 		);
 		await expect( row.locator( 'a.row-title' ) ).toHaveCount( 1 );
+		await expect( row.locator( '.row-actions .edit' ) ).toHaveCount( 1 );
+		await expect( row.locator( '.row-actions .inline' ) ).toHaveCount( 1 );
 	} );
 
 	test( 'an external update_option is visible to Store within the same request', async () => {

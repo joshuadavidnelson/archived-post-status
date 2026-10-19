@@ -18,6 +18,10 @@
  *   - cap_set:       full_caps, view_only, no_caps              (3)
  *
  *   = 12 combinations.
+ *
+ * The grid runs with read-only mode ON: no `aps_is_read_only` filter is
+ * registered, so WP_Mock returns the filter's default `true`. The read-only
+ * OFF behavior is pinned in {@see RowActionPolicyTest}.
  */
 
 use ArchivedPostStatus\Admin\BulkActionHandler;

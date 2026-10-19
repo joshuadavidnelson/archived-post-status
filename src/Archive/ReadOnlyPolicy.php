@@ -5,8 +5,14 @@ namespace ArchivedPostStatus\Archive;
 // Exit if accessed directly, prevent direct access to this file.
 if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 
+use ArchivedPostStatus\Status\PostStatusValue;
+
 /**
  * Resolves whether archived content is treated as read-only.
+ *
+ * The map_meta_cap deny, the editor guard, and the row actions all ask
+ * {@see self::applies_to()} rather than combining the mode and the status
+ * themselves.
  *
  * @since 0.4.0
  */
@@ -28,5 +34,19 @@ final class ReadOnlyPolicy {
 		 * @return bool
 		 */
 		return (bool) apply_filters( 'aps_is_read_only', true );
+	}
+
+	/**
+	 * Whether a post is read-only right now: read-only mode is enabled and the
+	 * post's status is the resolved archived slug.
+	 *
+	 * @since 0.4.0
+	 * @param \WP_Post $post The post to test.
+	 * @return bool
+	 *
+	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
+	 */
+	public static function applies_to( \WP_Post $post ): bool {
+		return self::enabled() && PostStatusValue::resolved_slug() === $post->post_status;
 	}
 }

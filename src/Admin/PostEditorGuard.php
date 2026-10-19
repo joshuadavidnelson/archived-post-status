@@ -6,9 +6,9 @@ namespace ArchivedPostStatus\Admin;
 if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 
 use ArchivedPostStatus\Archive\PostTypeCapabilityPrimitive;
+use ArchivedPostStatus\Archive\ReadOnlyPolicy;
 use ArchivedPostStatus\Contracts\HookableInterface;
 use ArchivedPostStatus\Hooks\HookDescriptor;
-use ArchivedPostStatus\Status\PostStatusValue;
 
 /**
  * Controls access to the post editor for archived posts.
@@ -16,13 +16,18 @@ use ArchivedPostStatus\Status\PostStatusValue;
  * `load-post.php` fires for EVERY wp-admin/post.php request, before post.php's
  * own `switch ( $action )` runs, so this handler sees trash, untrash, delete,
  * unarchive and everything else — not just the actions that render the editor.
- * When read-only mode is active it handles two of them:
+ * For a read-only post the user can view, it handles three requests:
  *
  * 1. `action=edit&message=1`, core's post-save redirect — sent to the list
  *    table rather than back into the editor.
- * 2. An empty action or `action=edit` without `message=1`, which would render
- *    the editor for an archived post — stopped with wp_die().
+ * 2. `action=edit` without `message=1`, which core answers with the editor —
+ *    stopped with wp_die().
+ * 3. An empty action, which core redirects to the list table — also stopped
+ *    with wp_die().
  *
+ * A user who cannot view the post gets core's response for every request, the
+ * same one core gives for a post they cannot edit, so the plugin's message
+ * never reveals the post's status.
  * Every other action proceeds to core. That is safe on its own:
  * `deny_editing_archived()`'s map_meta_cap deny blocks a real save inside
  * core's `edit_post()`, and destructive actions gate on `delete_post`, which
@@ -66,19 +71,20 @@ final class PostEditorGuard implements HookableInterface {
 	 * @param array<int, mixed>  $args    Context arguments; [0] is the post ID.
 	 * @return array<int, string>
 	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical slug and primitive lookups.
+	 * @SuppressWarnings("PHPMD.StaticAccess") -- read-only policy and primitive lookups.
 	 * @SuppressWarnings("PHPMD.UnusedFormalParameter") -- $user_id is fixed by the
 	 * map_meta_cap filter signature; the deny applies to every user identically.
 	 */
 	public function deny_editing_archived( array $caps, string $cap, int $user_id, array $args ): array {
-		// Cheapest bail-outs first — this is a hot filter, and matching $cap
-		// needs the post's type, so the post must be resolved before that check.
-		if ( empty( $args[0] ) || ! aps_is_read_only() ) {
+		// map_meta_cap runs on every current_user_can() call that carries an
+		// argument, so bail on the mode before get_post() queries the database.
+		// Matching $cap needs the post's type, so the post is resolved before it.
+		if ( empty( $args[0] ) || ! ReadOnlyPolicy::enabled() ) {
 			return $caps;
 		}
 
 		$post = get_post( (int) $args[0] );
-		if ( ! $post || PostStatusValue::resolved_slug() !== $post->post_status ) {
+		if ( ! $post || ! ReadOnlyPolicy::applies_to( $post ) ) {
 			return $caps;
 		}
 
@@ -107,15 +113,17 @@ final class PostEditorGuard implements HookableInterface {
 	 *
 	 * @since 0.4.0
 	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
+	 * @SuppressWarnings("PHPMD.StaticAccess") -- read-only policy lookup.
 	 */
 	public function enforce_read_only(): void {
-		if ( ! aps_is_read_only() ) {
+		$post = $this->post_in_request();
+		if ( ! $post || ! ReadOnlyPolicy::applies_to( $post ) ) {
 			return;
 		}
 
-		$post = $this->archived_post_in_request();
-		if ( ! $post ) {
+		// A user who cannot view the post gets core's response unchanged; the
+		// plugin's message would disclose its status.
+		if ( ! aps_current_user_can_view( $post->ID ) ) {
 			return;
 		}
 
@@ -137,26 +145,19 @@ final class PostEditorGuard implements HookableInterface {
 	}
 
 	/**
-	 * The archived post this request targets, or null when there is no post id,
-	 * no such post, or the post is not archived.
+	 * The post this request targets, or null when there is no post id or no
+	 * such post.
 	 *
 	 * @since 0.4.0
 	 * @return \WP_Post|null
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
-	private function archived_post_in_request(): ?\WP_Post {
+	private function post_in_request(): ?\WP_Post {
 		$post_id = absint( $_GET['post'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( ! $post_id ) {
 			return null;
 		}
 
-		$post = get_post( $post_id );
-		if ( ! $post || PostStatusValue::resolved_slug() !== $post->post_status ) {
-			return null;
-		}
-
-		return $post;
+		return get_post( $post_id ) ?: null;
 	}
 
 	/**
@@ -184,10 +185,11 @@ final class PostEditorGuard implements HookableInterface {
 	}
 
 	/**
-	 * Whether an action would actually render the post editor.
+	 * Whether the guard stops an action as an editor request.
 	 *
-	 * Only the bare edit screen and `action=edit` do. Every other post.php
-	 * action — trash, untrash, delete, unarchive — passes through to core.
+	 * `action=edit` renders the editor; the empty action is stopped alongside
+	 * it. Every other post.php action — trash, untrash, delete, unarchive —
+	 * passes through to core.
 	 *
 	 * @since 0.4.0
 	 * @param string $action The request's action.
