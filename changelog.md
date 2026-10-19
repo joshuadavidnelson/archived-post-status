@@ -1,9 +1,9 @@
 # Archived Post Status Changelog
 ---
 
-## 0.4.0 - July 25, 2026
+## 0.4.0 - TBD
 
-The biggest release since the plugin was first published. Archiving is now available everywhere you work — the block editor, the classic editor, the posts list, bulk actions, and WP-CLI — and archived posts remember where they came from, so restoring one puts it back the way it was.
+The biggest release since the plugin was first published. Archiving is now available everywhere you work - the block editor, the classic editor, the posts list, bulk actions, and WP-CLI - and archived posts remember where they came from, so restoring one puts it back the way it was.
 
 New documentation site at [docs.archivedpoststat.us](https://docs.archivedpoststat.us/)
 
@@ -15,6 +15,7 @@ New documentation site at [docs.archivedpoststat.us](https://docs.archivedpostst
 - **Undo** - the "moved to the Archive" notice includes an Undo link that restores everything you just archived back to its previous status.
 - **Inline row actions** - hover any post in the list to reveal "Archive", or "Unarchive" when viewing the Archived filter. This replaces the "Archived" option that 0.3.x injected into the status dropdown in Quick Edit and the post editor.
 - **"Archived" admin column** - when you filter the posts list by Archived, a sortable column shows who archived each post and when.
+- **Deactivation warning** - deactivating the plugin while archived content exists now asks for confirmation, from the row link or from Bulk actions, since deactivating unregisters the status and hides that content. Network Admin always warns, since no single site can answer for the whole network.
 - **Archive metadata** - archiving now records the previous post status, the previous comment and ping status, the archive date, and the user who archived it. Unarchiving restores all of it. (Posts archived before 0.4.0 have no metadata and still restore to Draft.)
 - **WP-CLI commands** - `wp post archive <id>...` and `wp post unarchive <id>...`, each accepting one or more IDs. `wp post archive` takes `--force` to skip the eligible-status check, `wp post unarchive` takes `--status=<status>` to restore to a specific status, and both take `--defer-term-counting` for large batches.
 - **`aps_archive_post()` and `aps_unarchive_post()`** - real API functions modeled on core's `wp_trash_post()` and `wp_untrash_post()`, with `aps_pre_archive_post` / `aps_pre_unarchive_post` short-circuit filters and `aps_archived_post` / `aps_unarchived_post` actions. `aps_get_archive_post_link()` and `aps_get_unarchive_post_link()` return the URLs that trigger them; `aps_get_archived_post_link()`, modeled on core's `get_preview_post_link()`, returns the link to view an archived post.
@@ -67,7 +68,7 @@ Note that 0.4.0 registers its hooks as callbacks on internal object instances, w
 
 ### Localization
 
-- `languages/archived-post-status.pot` regenerated from scratch (the bundled copy had been stale since ~0.3.1). Of the plugin's 28 translatable strings, 20 are net-new in 0.4.0 (mostly the block editor, bulk actions, row actions, and notice text) and 1 changed wording (`WordPress Error` → `WordPress &rsaquo; Error`, matching WP core's own `wp_die()` title convention); nothing was removed. The bundled `.po`/`.mo` catalogs (cs_CZ, de_DE, es_ES, fr_FR, nl_NL, pt_PT, ru_RU) predate this and cover only the original handful of strings - translators will need to pick up the new and changed text.
+- `languages/archived-post-status.pot` regenerated from scratch (the bundled copy had been stale since ~0.3.1). 0.4.0 adds translatable strings for the block editor, bulk actions, row actions, notices, WP-CLI progress labels, and the deactivation warning, and changes 1 wording (`WordPress Error` to `WordPress &rsaquo; Error`, matching WP core's own `wp_die()` title convention); nothing was removed. The bundled `.po`/`.mo` catalogs (cs_CZ, de_DE, es_ES, fr_FR, nl_NL, pt_PT, ru_RU) predate this and cover only the original handful of strings - translators will need to pick up the new and changed text.
 
 ### Deprecated
 
