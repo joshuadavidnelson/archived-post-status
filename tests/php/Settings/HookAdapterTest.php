@@ -45,13 +45,16 @@ class HookAdapterTest extends TestCase {
 	}
 
 	/**
-	 * Priority contract — locked at 20 so developer overrides (≤10) win
-	 * and future network-level enforcement (50+) can override settings.
+	 * Priority contract — callbacks run in priority order, so default-priority
+	 * (10) site filters run after the adapter: a site's own
+	 * `add_filter( 'aps_is_read_only', ... )` receives the adapter's value
+	 * and has the final say.
 	 *
 	 * @covers ArchivedPostStatus\Settings\HookAdapter
 	 */
-	public function test_priority_constant_is_twenty() {
-		$this->assertSame( 20, HookAdapter::PRIORITY );
+	public function test_priority_runs_before_default_priority_site_filters() {
+		$this->assertLessThan( 10, HookAdapter::PRIORITY );
+		$this->assertSame( 5, HookAdapter::PRIORITY );
 	}
 
 	/**
@@ -73,18 +76,19 @@ class HookAdapterTest extends TestCase {
 	/**
 	 * The first descriptor is the aps_is_read_only filter bridge at the
 	 * documented priority, with the default single accepted arg
-	 * (the incoming `$default`). This is the public API contract — moving
-	 * priority away from 20 silently breaks override semantics.
+	 * (the incoming `$default`). This is the public API contract: below 10,
+	 * so default-priority site filters run after the adapter.
 	 *
 	 * @covers ArchivedPostStatus\Settings\HookAdapter::hooks
 	 */
-	public function test_hooks_registers_is_read_only_filter_at_priority_twenty() {
+	public function test_hooks_registers_is_read_only_filter_before_default_priority() {
 		$hooks = $this->adapter->hooks();
 
 		$filter = $hooks[0];
 
 		$this->assertFalse( $filter->is_action() );
 		$this->assertSame( 'aps_is_read_only', $filter->hook );
+		$this->assertSame( 5, $filter->priority );
 		$this->assertSame( HookAdapter::PRIORITY, $filter->priority );
 		$this->assertSame( array( $this->adapter, 'is_read_only' ), $filter->callback );
 		$this->assertSame( 1, $filter->accepted_args );
@@ -125,21 +129,23 @@ class HookAdapterTest extends TestCase {
 	}
 
 	/**
-	 * is_read_only() reads from Store. When the option is unset, Store
-	 * falls through to its default (true), which is what the adapter
-	 * returns regardless of the filter's incoming $default.
+	 * With nothing stored, Store::all() merges in defaults(), so the key
+	 * resolves to the plugin default (true) whatever the incoming `$default`.
+	 * Only a stored null reaches the incoming value (pinned below).
 	 *
 	 * @covers ArchivedPostStatus\Settings\HookAdapter::is_read_only
 	 * @covers ArchivedPostStatus\Settings\Store::get
 	 * @covers ArchivedPostStatus\Settings\Store::all
 	 * @covers ArchivedPostStatus\Settings\Store::defaults
 	 */
-	public function test_is_read_only_returns_store_default_when_option_unset() {
+	public function test_is_read_only_resolves_to_merged_default_when_option_unset() {
 		\WP_Mock::userFunction( 'get_option' )
 			->with( Store::OPTION_KEY, array() )
 			->andReturn( array() );
 
-		// Caller's $default is false, but Store has its own default of true.
+		$this->assertTrue( $this->adapter->is_read_only( true ) );
+
+		// The merged default beats an incoming false.
 		$this->assertTrue( $this->adapter->is_read_only( false ) );
 	}
 

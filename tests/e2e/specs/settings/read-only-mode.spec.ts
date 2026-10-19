@@ -2,7 +2,8 @@
  * Pins the settings bridge for read-only mode.
  *
  * `Settings\HookAdapter` maps the stored `aps_settings['is_read_only']` value
- * onto the `aps_is_read_only` filter at priority 20, and wires
+ * onto the `aps_is_read_only` filter at a priority below the default 10, so a
+ * site's own filter sees the stored value and has the final say, and wires
  * `Settings\Store::flush_cache()` to the option's add/update/delete hooks so an
  * external write is picked up without any cache-clearing hack at the call site.
  *
@@ -19,6 +20,11 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
  * Internal dependencies
  */
 import { editUrl, postListQuery } from '../../config/admin';
+import {
+	FIXTURE_TOGGLES,
+	resetFixtures,
+	setFixtures,
+} from '../../config/fixtures';
 import {
 	archivePost,
 	deletePosts,
@@ -43,6 +49,7 @@ test.describe( 'settings: read-only mode', () => {
 	test.afterEach( async ( { requestUtils } ) => {
 		await deletePosts( requestUtils, created.splice( 0 ) );
 		await resetPluginSettings( requestUtils );
+		await resetFixtures( requestUtils, [ FIXTURE_TOGGLES.readOnlyFilter ] );
 	} );
 
 	test( 'turning the setting off unblocks the editor, turning it on blocks it again', async ( {
@@ -137,5 +144,72 @@ test.describe( 'settings: read-only mode', () => {
 			after: false,
 			filtered: false,
 		} );
+	} );
+
+	test( 'a default-priority site filter returning false overrides the plugin default', async ( {
+		page,
+		requestUtils,
+	} ) => {
+		const post = await seedPost( requestUtils, {
+			title: uniqueTitle( 'Read only site filter off' ),
+			status: 'publish',
+		} );
+		created.push( post.id );
+		await archivePost( requestUtils, post.id );
+
+		// Nothing stored, filter inert: the plugin default blocks the editor.
+		let response = await page.goto( editUrl( post.id ) );
+		expect( response?.status() ).toBe( 500 );
+
+		// Nothing stored, site filter at priority 10 returns false.
+		await setFixtures( requestUtils, {
+			[ FIXTURE_TOGGLES.readOnlyFilter ]: 1,
+		} );
+		response = await page.goto( editUrl( post.id ) );
+		expect( response?.status() ).toBe( 200 );
+		await expect( page.locator( 'body' ) ).not.toContainText(
+			READ_ONLY_MESSAGE
+		);
+
+		const result = await wpCli( [
+			'eval',
+			'echo wp_json_encode( aps_is_read_only() );',
+		] );
+		expect( result.exitCode ).toBe( 0 );
+		expect( JSON.parse( result.stdout ) ).toBe( false );
+	} );
+
+	test( 'a default-priority site filter returning true overrides a stored false', async ( {
+		page,
+		requestUtils,
+	} ) => {
+		const post = await seedPost( requestUtils, {
+			title: uniqueTitle( 'Read only site filter on' ),
+			status: 'publish',
+		} );
+		created.push( post.id );
+		await archivePost( requestUtils, post.id );
+
+		// Stored false, filter inert: the editor opens.
+		await setPluginSettings( requestUtils, false );
+		let response = await page.goto( editUrl( post.id ) );
+		expect( response?.status() ).toBe( 200 );
+
+		// Stored false, site filter at priority 10 returns true: the site wins.
+		await setFixtures( requestUtils, {
+			[ FIXTURE_TOGGLES.readOnlyFilter ]: 2,
+		} );
+		response = await page.goto( editUrl( post.id ) );
+		expect( response?.status() ).toBe( 500 );
+		await expect( page.locator( 'body' ) ).toContainText(
+			READ_ONLY_MESSAGE
+		);
+
+		const result = await wpCli( [
+			'eval',
+			'echo wp_json_encode( aps_is_read_only() );',
+		] );
+		expect( result.exitCode ).toBe( 0 );
+		expect( JSON.parse( result.stdout ) ).toBe( true );
 	} );
 } );
