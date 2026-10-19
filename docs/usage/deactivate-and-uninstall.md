@@ -48,6 +48,9 @@ settings recorded when the content was archived.
 Archived posts themselves are left in place, but a later reinstall cannot
 restore them to their original status, and unarchiving falls back to draft.
 Unarchive anything you want restored faithfully **before** uninstalling.
+
+On a multisite network of 5,000 or more sites, uninstalling removes nothing, and the
+data has to be cleaned up separately.
 {% endhint %}
 
 #### Uninstall from the plugins screen

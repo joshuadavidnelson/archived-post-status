@@ -40,7 +40,7 @@ To archive content in bulk:
 
 The Undo link appears after a bulk archive too, and restores every post in the batch.
 
-If some of the selected posts cannot be archived, they are skipped and the rest still go through. A follow-up notice says how many were skipped and why: someone else is editing the post, you do not have permission for it, it no longer exists, or its status is not one that can be archived.
+If some of the selected posts cannot be archived, they are skipped and the rest still go through. One follow-up notice gives the number skipped, then the count for each reason. For example: "3 posts skipped: 1 is locked by another user, 1 you are not allowed to change, and 1 no longer exists or is unsupported." The fourth reason, an ineligible status, covers a status that cannot be archived, a post declined by the `aps_pre_archive_post` filter, and a save that fails.
 
 #### Note on Quick Edit
 
@@ -75,7 +75,7 @@ Content can be archived in a plugin or theme using the `aps_archive_post` functi
 
 {% code overflow="wrap" %}
 ```php
-aps_archive_post( int $post_id = 0 ): WP_Post|bool
+aps_archive_post( int $post_id = 0, bool $force = false ): WP_Post|bool
 ```
 {% endcode %}
 
@@ -85,9 +85,13 @@ aps_archive_post( int $post_id = 0 ): WP_Post|bool
 
 Post ID. Default is the ID of the global `$post`&#x20;
 
+`$force` bool optional
+
+Skip the archivable-status check. Default is `false`. This is what `wp post archive --force` passes.
+
 **Return**
 
-`WP_Post` on success and `false` on failure. If a site short-circuits the action with the `aps_pre_archive_post` filter, that filter's value is returned as-is, which is why the return type is `bool` rather than just `false`.
+`WP_Post` on success and `false` on failure: the post does not exist, is already archived, has a status outside `aps_archivable_statuses`, or fails to save. If a site short-circuits the action with the `aps_pre_archive_post` filter, that filter's value is returned as-is, which is why the return type is `bool` rather than just `false`.
 
 **Example**
 
@@ -101,6 +105,8 @@ if ( function_exists( 'aps_archive_post' ) ) {
 
 {% hint style="warning" %}
 `aps_archive_post()` runs no capability check and does not check whether the post type is supported. It is the mechanism, not the gate, which is what lets it work from cron and WP-CLI where there is no logged-in user. WordPress core takes the same approach with `wp_trash_post()`.
+
+It does refuse a post whose status is not in `aps_archivable_statuses`, so a trashed post cannot be archived. Pass `$force` as `true` to skip that check.
 
 If you are calling it in response to something a user did, check first:
 

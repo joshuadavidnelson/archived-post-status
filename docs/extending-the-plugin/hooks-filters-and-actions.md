@@ -29,7 +29,7 @@ consistently everywhere.
 orphans those posts under the old slug. Migrate the stored rows once when
 adopting a custom slug (see the 0.4.0 upgrade notes in the changelog).
 
-**Since:** 0.4.0 (applied everywhere; 0.3.x applied it at registration only)
+**Since:** 0.3.9 (applied everywhere since 0.4.0; 0.3.x applied it at registration only)
 
 **Parameters:**
 
@@ -181,7 +181,7 @@ value in 0.4.0. If your site relies on the old defaults, set them explicitly.
 
 Controls whether archived posts are public.
 
-**Since:** 0.1.0. The default changed in 0.3.0, and again in 0.4.0 to add the `!is_admin()` check.
+**Since:** 0.1.0. Default as listed below since 0.4.0 (`is_admin()` before 0.3.0, `aps_current_user_can_view()` from 0.3.0).
 
 **Parameters:**
 
@@ -193,7 +193,7 @@ Controls whether archived posts are public.
 
 Controls whether archived posts are private.
 
-**Since:** 0.3.0. The default changed in 0.4.0 from `true` to `!is_admin()`.
+**Since:** 0.3.0. Default `!is_admin()` since 0.4.0 (`true` before).
 
 **Parameters:**
 
@@ -220,7 +220,7 @@ Controls whether the archived status is excluded from `post_status => 'any'` que
 This does not control the Posts screen search box or front-end search. Those take a
 different path in `WP_Query` and never read this argument.
 
-**Since:** 0.3.0. The default changed in 0.4.0 to add the `is_admin()` check.
+**Since:** 0.1.0. Default as listed below since 0.4.0 (in effect `!is_admin()` before).
 
 **Parameters:**
 
@@ -232,7 +232,7 @@ different path in `WP_Query` and never read this argument.
 
 Controls whether archived posts appear in the admin "All" list.
 
-**Since:** 0.3.0. The default changed in 0.4.0 from `aps_current_user_can_view()` to `false`, so archived posts no longer appear in the "All" list for anyone.
+**Since:** 0.1.0. Default `false` since 0.4.0 (`is_admin()` before 0.3.0, `aps_current_user_can_view()` from 0.3.0).
 
 **Parameters:**
 
@@ -244,7 +244,7 @@ Controls whether archived posts appear in the admin "All" list.
 
 Controls whether archived posts appear in the admin status list.
 
-**Since:** 0.3.0
+**Since:** 0.1.0. Default `aps_current_user_can_view()` since 0.3.0 (`is_admin()` before).
 
 **Parameters:**
 
@@ -396,14 +396,15 @@ Filters whether a post unarchiving should take place.
 
 * `bool|null $unarchive` - Whether to proceed with unarchiving (default: `null`)
 * `WP_Post $post` - The post object
-* `string $previous_status` - The post's previous status
+* `string $previous_status` - The status recorded when the post was archived (`draft` if none was recorded)
 
 **Returns:** `bool|null` - Return non-null to short-circuit the unarchiving process
 
 #### **`aps_archive_post_comment_status`**
 
 Filters the comment status a post is given when it is archived. Archiving closes
-comments by default, so return `'open'` to leave them open.
+comments by default, so return `'open'` to leave them open. Any value other than
+`'open'` or `'closed'` is treated as `'closed'`.
 
 **Since:** 0.4.0
 
@@ -427,7 +428,7 @@ add_filter( 'aps_archive_post_comment_status', function( $comment_status ) {
 #### **`aps_archive_post_ping_status`**
 
 Filters the ping status a post is given when it is archived. Archiving closes pings by
-default.
+default. Any value other than `'open'` or `'closed'` is treated as `'closed'`.
 
 **Since:** 0.4.0
 
@@ -443,6 +444,9 @@ default.
 
 Filters the status assigned to a post when restored from archive.
 
+Priority `PHP_INT_MAX` is reserved for the plugin's own short-lived overrides, the Undo
+link and `wp post unarchive --status`. Register your callbacks at a lower priority.
+
 **Since:** 0.4.0
 
 **Parameters:**
@@ -455,7 +459,8 @@ Filters the status assigned to a post when restored from archive.
 
 #### **`aps_unarchive_post_comment_status`**
 
-Filters the comment status assigned when a post is restored from archive.
+Filters the comment status assigned when a post is restored from archive. Any value
+other than `'open'` or `'closed'` is treated as `'closed'`.
 
 **Since:** 0.4.0
 
@@ -469,7 +474,8 @@ Filters the comment status assigned when a post is restored from archive.
 
 #### **`aps_unarchive_post_ping_status`**
 
-Filters the ping status assigned when a post is restored from archive.
+Filters the ping status assigned when a post is restored from archive. Any value other
+than `'open'` or `'closed'` is treated as `'closed'`.
 
 **Since:** 0.4.0
 
@@ -483,7 +489,10 @@ Filters the ping status assigned when a post is restored from archive.
 
 #### **`aps_archivable_statuses`**
 
-Filters which post statuses can be archived.
+Filters which post statuses can be archived. `aps_archive_post()`, the single-post and
+bulk actions, and `wp post archive` all refuse a post whose status is not in the list, so
+a trashed post cannot be archived. `aps_archive_post( $post_id, true )` and
+`wp post archive --force` skip the check.
 
 **Since:** 0.4.0
 
@@ -495,7 +504,18 @@ Filters which post statuses can be archived.
 
 #### **`aps_is_read_only`**
 
-Filters whether archived content is read-only.
+Filters whether archived content is read-only. When `true`, archived posts cannot be
+edited: the editor is blocked and the Edit and Quick Edit row actions are removed. When
+`false`, archived posts keep Edit and Quick Edit and open in the editor like any other
+post.
+
+The plugin's stored setting runs on this filter at priority 5. A callback you add at the
+default priority (10) receives the stored value, or the plugin default (`true`) when none
+is stored, and has the final say.
+
+A user who cannot view an archived post gets WordPress's own "not allowed to edit this
+item" response at the edit URL, not the plugin's read-only message, so the post's status is
+never disclosed.
 
 **Since:** 0.3.5
 
@@ -505,14 +525,25 @@ Filters whether archived content is read-only.
 
 **Returns:** `bool`
 
+**Example:**
+
+```php
+// Keep archived content editable
+add_filter( 'aps_is_read_only', '__return_false' );
+```
+
 ### **Feature Toggle Filters**
 
 #### **`aps_enable_archive_meta`**
 
 Toggles the archive metadata: the previous status, archive date, archiving user, and
 prior comment and ping status recorded when a post is archived. Turning this off also
-removes the admin column that displays it, and means unarchiving can no longer restore
-a post to its original status. See [Archive Metadata](archive-metadata.md).
+removes the Archived admin column and its sort, and means a post with no recorded
+metadata unarchives to `draft`. See [Archive Metadata](archive-metadata.md).
+
+The plugin reads this filter when it loads, on `plugins_loaded`. Any active plugin that adds
+the callback at file scope is in time. A theme's `functions.php`, or a callback added inside
+`plugins_loaded` at priority 10 or later, is too late.
 
 **Since:** 0.4.0
 
@@ -546,7 +577,7 @@ your site disables the block editor in a way the plugin does not detect on its o
 #### **`aps_enable_notices`**
 
 Toggles the admin notices shown after an archive or unarchive action. Returning `false`
-suppresses all of them, both the success notices and the ones explaining why a post was
+suppresses all of them, both the success notices and the notice explaining why posts were
 skipped.
 
 **Since:** 0.4.0
@@ -569,7 +600,10 @@ add_filter( 'aps_enable_notices', '__return_false' );
 
 #### **`aps_init`**
 
-Fires when the plugin is initialized, before anything is loaded.
+Fires when the plugin is initialized, before anything is loaded. The plugin runs on
+`plugins_loaded`, so any active plugin that adds the callback at file scope is in time. A
+theme's `functions.php`, or a callback added inside `plugins_loaded` at priority 10 or later,
+is too late.
 
 **Since:** 0.4.0
 
@@ -585,7 +619,8 @@ add_action( 'aps_init', function() {
 
 #### **`aps_loaded`**
 
-Fires when the plugin is loaded, after all dependencies are loaded.
+Fires when the plugin is loaded, after all dependencies are loaded. Like `aps_init`, it
+fires on `plugins_loaded`.
 
 **Since:** 0.4.0
 
@@ -654,7 +689,7 @@ Fires before a post is unarchived.
 **Parameters:**
 
 * `int $post_id` - The post ID
-* `string $previous_status` - The post's status before unarchiving
+* `string $previous_status` - The status recorded when the post was archived (`draft` if none was recorded)
 
 #### **`aps_unarchived_post`**
 
@@ -665,7 +700,7 @@ Fires after a post is unarchived.
 **Parameters:**
 
 * `int $post_id` - The post ID
-* `string $previous_status` - The post's status before unarchiving
+* `string $previous_status` - The status recorded when the post was archived (`draft` if none was recorded)
 * `WP_Post $post` - The post object in its archived form, captured before unarchiving
 
 As with `aps_archived_post`, the third argument is a snapshot taken before the change.
