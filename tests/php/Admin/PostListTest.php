@@ -233,9 +233,9 @@ class PostListTest extends TestCase {
 	}
 
 	/**
-	 * query_vars() also carries the five reason-skip buckets
-	 * (`locked`, `denied`, `not_found`, `wrong_status`) plus the aggregate
-	 * `skipped` counter that NoticeBuilder reads back from the redirect URL.
+	 * query_vars() also carries the four reason-skip buckets
+	 * (`aps_locked`, `denied`, `not_found`, `wrong_status`) plus the aggregate
+	 * `aps_skipped` counter that NoticeBuilder reads back from the redirect URL.
 	 * Missing any of these means a fresh page load can't recover that part
 	 * of the notice.
 	 *
@@ -244,11 +244,11 @@ class PostListTest extends TestCase {
 	public function test_query_vars_adds_all_reason_bucket_keys() {
 		$result = $this->post_list->query_vars( array() );
 
-		$this->assertContains( 'locked', $result );
+		$this->assertContains( 'aps_locked', $result );
 		$this->assertContains( 'denied', $result );
 		$this->assertContains( 'not_found', $result );
 		$this->assertContains( 'wrong_status', $result );
-		$this->assertContains( 'skipped', $result );
+		$this->assertContains( 'aps_skipped', $result );
 	}
 
 	// -----------------------------------------------------------------------
@@ -281,11 +281,11 @@ class PostListTest extends TestCase {
 				'archived',
 				'unarchived',
 				'ids',
-				'locked',
+				'aps_locked',
 				'denied',
 				'not_found',
 				'wrong_status',
-				'skipped',
+				'aps_skipped',
 			),
 			$result
 		);

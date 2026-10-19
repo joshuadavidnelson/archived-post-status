@@ -291,26 +291,37 @@ add_action(
 				'methods'             => 'GET',
 				'permission_callback' => 'aps_test_api_can_manage',
 				'callback'            => static function () {
-					$notices = new \ArchivedPostStatus\Admin\NoticeBuilder();
+					$notices      = new \ArchivedPostStatus\Admin\NoticeBuilder();
+					$locked       = \ArchivedPostStatus\Admin\NoticeQueryArg::Locked->value;
+					$denied       = \ArchivedPostStatus\Admin\NoticeQueryArg::Denied->value;
+					$not_found    = \ArchivedPostStatus\Admin\NoticeQueryArg::NotFound->value;
+					$wrong_status = \ArchivedPostStatus\Admin\NoticeQueryArg::WrongStatus->value;
 
 					return rest_ensure_response(
 						array(
-							'read_only_message'       => \ArchivedPostStatus\Admin\PostEditorGuard::read_only_message(),
-							'archive_row_action'      => \ArchivedPostStatus\Admin\RowActionPolicy::archive_label(),
-							'unarchive_row_action'    => \ArchivedPostStatus\Admin\RowActionPolicy::unarchive_label(),
-							'archived_column_label'   => \ArchivedPostStatus\Admin\ArchiveColumnCellRenderer::column_label(),
-							'system_attribution'      => \ArchivedPostStatus\Admin\ArchiveColumnCellRenderer::system_attribution_label(),
-							'unknown_attribution'     => \ArchivedPostStatus\Admin\ArchiveColumnCellRenderer::unknown_attribution_label(),
-							'attribution_template'    => \ArchivedPostStatus\Admin\ArchiveColumnCellRenderer::attribution_template(),
-							'undo_label'              => \ArchivedPostStatus\Admin\NoticeBuilder::undo_label(),
-							'archived_notice_one'     => $notices->build_archive_notice( 1, array(), 'post' ),
-							'archived_notice_many'    => $notices->build_archive_notice( 2, array(), 'post' ),
-							'unarchived_notice_one'   => $notices->build_unarchive_notice( 1, array() ),
-							'unarchived_notice_many'  => $notices->build_unarchive_notice( 2, array() ),
-							'locked_notice_one'       => $notices->format_bucket_notice( 'locked', 1 ),
-							'denied_notice_one'       => $notices->format_bucket_notice( 'denied', 1 ),
-							'not_found_notice_one'    => $notices->format_bucket_notice( 'not_found', 1 ),
-							'wrong_status_notice_one' => $notices->format_bucket_notice( 'wrong_status', 1 ),
+							'read_only_message'        => \ArchivedPostStatus\Admin\PostEditorGuard::read_only_message(),
+							'archive_row_action'       => \ArchivedPostStatus\Admin\RowActionPolicy::archive_label(),
+							'unarchive_row_action'     => \ArchivedPostStatus\Admin\RowActionPolicy::unarchive_label(),
+							'archived_column_label'    => \ArchivedPostStatus\Admin\ArchiveColumnCellRenderer::column_label(),
+							'system_attribution'       => \ArchivedPostStatus\Admin\ArchiveColumnCellRenderer::system_attribution_label(),
+							'unknown_attribution'      => \ArchivedPostStatus\Admin\ArchiveColumnCellRenderer::unknown_attribution_label(),
+							'attribution_template'     => \ArchivedPostStatus\Admin\ArchiveColumnCellRenderer::attribution_template(),
+							'undo_label'               => \ArchivedPostStatus\Admin\NoticeBuilder::undo_label(),
+							'archived_notice_one'      => $notices->build_archive_notice( 1, array(), 'post' ),
+							'archived_notice_many'     => $notices->build_archive_notice( 2, array(), 'post' ),
+							'unarchived_notice_one'    => $notices->build_unarchive_notice( 1, array() ),
+							'unarchived_notice_many'   => $notices->build_unarchive_notice( 2, array() ),
+							'skipped_locked_one'       => $notices->build_skipped_notice( 1, array( $locked => 1 ) ),
+							'skipped_denied_one'       => $notices->build_skipped_notice( 1, array( $denied => 1 ) ),
+							'skipped_wrong_status_one' => $notices->build_skipped_notice( 1, array( $wrong_status => 1 ) ),
+							'skipped_mixed_three'      => $notices->build_skipped_notice(
+								3,
+								array(
+									$locked    => 1,
+									$denied    => 1,
+									$not_found => 1,
+								)
+							),
 						)
 					);
 				},

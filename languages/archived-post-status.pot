@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-08-03T19:35:10+00:00\n"
+"POT-Creation-Date: 2026-10-19T04:56:07+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: archived-post-status\n"
@@ -40,61 +40,77 @@ msgid "https://joshuadnelson.com"
 msgstr ""
 
 #. translators: attribution shown when a post was archived with no user context (anonymous WP-CLI, cron).
-#: src/Admin/ArchiveColumn.php:61
+#: src/Admin/ArchiveColumnCellRenderer.php:45
 msgctxt "archive agent"
 msgid "system"
 msgstr ""
 
 #. translators: attribution shown when the archiving user's account no longer exists.
-#: src/Admin/ArchiveColumn.php:74
+#: src/Admin/ArchiveColumnCellRenderer.php:56
 msgid "Unknown"
 msgstr ""
 
 #. translators: %1$s: user display name
-#: src/Admin/ArchiveColumn.php:87
+#: src/Admin/ArchiveColumnCellRenderer.php:67
 #, php-format
 msgid "Archived by %1$s"
 msgstr ""
 
 #. translators: label for the undo link appended to the archive success notice.
-#: src/Admin/NoticeBuilder.php:63
+#: src/Admin/NoticeBuilder.php:56
 msgid "Undo"
 msgstr ""
 
-#. translators: %s: Number of locked posts
-#: src/Admin/NoticeBuilder.php:120
+#. translators: %s: Number of posts skipped
+#: src/Admin/NoticeBuilder.php:124
 #, php-format
-msgid "%s post not archived, somebody is editing it."
-msgid_plural "%s posts not archived, somebody is editing them."
+msgid "%s post skipped."
+msgid_plural "%s posts skipped."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: Number of posts skipped, 2: List of the reasons, each with its own count (e.g. "1 is locked by another user and 2 you are not allowed to change")
+#: src/Admin/NoticeBuilder.php:131
+#, php-format
+msgid "%1$s post skipped: %2$s."
+msgid_plural "%1$s posts skipped: %2$s."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: Number of posts skipped because another user is editing them
+#: src/Admin/NoticeBuilder.php:153
+#, php-format
+msgid "%s is locked by another user"
+msgid_plural "%s are locked by another user"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: Number of posts skipped because the user lacks the capability
-#: src/Admin/NoticeBuilder.php:123
+#: src/Admin/NoticeBuilder.php:156
 #, php-format
-msgid "%s post skipped: you are not allowed to perform this action on it."
-msgid_plural "%s posts skipped: you are not allowed to perform this action on them."
+msgid "%s you are not allowed to change"
+msgid_plural "%s you are not allowed to change"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: Number of posts skipped because they could not be located
-#: src/Admin/NoticeBuilder.php:126
+#: src/Admin/NoticeBuilder.php:159
 #, php-format
-msgid "%s post skipped: it no longer exists or its type is unsupported."
-msgid_plural "%s posts skipped: they no longer exist or their types are unsupported."
+msgid "%s no longer exists or is unsupported"
+msgid_plural "%s no longer exist or are unsupported"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: Number of posts skipped because their status disqualifies them
-#: src/Admin/NoticeBuilder.php:129
+#: src/Admin/NoticeBuilder.php:162
 #, php-format
-msgid "%s post skipped: its status is not eligible for this action."
-msgid_plural "%s posts skipped: their status is not eligible for this action."
+msgid "%s has an ineligible status"
+msgid_plural "%s have an ineligible status"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: Number of posts archived
-#: src/Admin/NoticeBuilder.php:150
+#: src/Admin/NoticeBuilder.php:181
 #, php-format
 msgid "%s post moved to the Archive."
 msgid_plural "%s posts moved to the Archive."
@@ -102,98 +118,98 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: Number of posts unarchived
-#: src/Admin/NoticeBuilder.php:187
+#: src/Admin/NoticeBuilder.php:217
 #, php-format
 msgid "%s post restored from the Archive."
 msgid_plural "%s posts restored from the Archive."
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/Admin/PostActionHandler.php:110
+msgid "Invalid post type."
+msgstr ""
+
+#. translators: fallback name shown when the post-lock holder's account no longer exists.
+#: src/Admin/PostActionHandler.php:117
+msgid "Another user"
+msgstr ""
+
 #. translators: label for the "Archive" row action link.
-#: src/Admin/PostEditor.php:62
-#: src/Admin/PostList.php:221
-#: src/Admin/RowActionPolicy.php:40
+#: src/Admin/PostEditor.php:57
+#: src/Admin/PostList.php:159
+#: src/Admin/RowActionPolicy.php:31
 #: assets/js/block-editor.js:51
 msgid "Archive"
 msgstr ""
 
 #. translators: wp_die() message shown when a direct edit attempt on an archived post is blocked.
-#: src/Admin/PostEditorGuard.php:120
+#: src/Admin/PostEditorGuard.php:108
 msgid "You can't edit this item because it has been Archived. Please change the post status and try again."
 msgstr ""
 
-#: src/Admin/PostEditorGuard.php:164
+#: src/Admin/PostEditorGuard.php:143
 msgid "WordPress &rsaquo; Error"
 msgstr ""
 
 #. translators: label for the "Unarchive" row action link.
-#: src/Admin/PostList.php:227
-#: src/Admin/RowActionPolicy.php:52
+#: src/Admin/PostList.php:163
+#: src/Admin/RowActionPolicy.php:42
 msgid "Unarchive"
 msgstr ""
 
-#: src/Admin/PostList.php:332
-msgid "Invalid post type."
-msgstr ""
-
-#. translators: fallback name shown when the post-lock holder's account no longer exists.
-#: src/Admin/PostList.php:339
-msgid "Another user"
-msgstr ""
-
-#: src/Admin/RowActionPolicy.php:92
+#: src/Admin/RowActionPolicy.php:80
 msgid "Archive this post"
 msgstr ""
 
-#: src/Admin/RowActionPolicy.php:116
+#: src/Admin/RowActionPolicy.php:106
 msgid "Unarchive this post"
 msgstr ""
 
 #. translators: %s: display name of the user currently editing the post.
-#: src/Archive/ArchiveAction.php:68
+#: src/Archive/ArchiveAction.php:73
 #, php-format
 msgid "You cannot archive this item. %s is currently editing."
 msgstr ""
 
 #. translators: %s: display name of the user currently editing the post.
-#: src/Archive/ArchiveAction.php:71
+#: src/Archive/ArchiveAction.php:76
 #, php-format
 msgid "You cannot unarchive this item. %s is currently editing."
 msgstr ""
 
-#: src/Archive/ArchiveAction.php:83
+#: src/Archive/ArchiveAction.php:88
 msgid "Error in archiving this item."
 msgstr ""
 
-#: src/Archive/ArchiveAction.php:84
+#: src/Archive/ArchiveAction.php:89
 msgid "Error in unarchiving this item."
 msgstr ""
 
-#: src/Archive/ArchiveAction.php:97
+#: src/Archive/ArchiveAction.php:102
 msgid "You do not have permission to archive this item."
 msgstr ""
 
-#: src/Archive/ArchiveAction.php:98
+#: src/Archive/ArchiveAction.php:103
 msgid "You do not have permission to unarchive this item."
 msgstr ""
 
 #. translators: progress message for the WP-CLI archive command.
-#: src/CLI/ArchiveCommand.php:51
+#: src/CLI/ArchiveCommand.php:49
 msgid "Archiving"
 msgstr ""
 
 #. translators: progress message for the WP-CLI unarchive command.
-#: src/CLI/UnarchiveCommand.php:42
+#: src/CLI/UnarchiveCommand.php:39
 msgid "Unarchiving"
 msgstr ""
 
 #. translators: The label used for the status.
-#: src/Status/ArchiveLabel.php:40
+#: src/Status/ArchiveLabel.php:29
 msgid "Archived"
 msgstr ""
 
 #. translators: %s: post count
-#: src/Status/PostStatus.php:173
+#: src/Status/PostStatus.php:147
 #, php-format
 msgid "Archived <span class=\"count\">(%s)</span>"
 msgid_plural "Archived <span class=\"count\">(%s)</span>"
@@ -205,11 +221,11 @@ msgid "Are you sure you want to archive this post?"
 msgstr ""
 
 #. translators: warning shown on Network Admin's Plugins screen, where no single site can answer for the whole network.
-#: assets/js/plugin-screen.js:42
+#: assets/js/plugin-screen.js:33
 msgid "Warning! Deactivating Archived Post Status could impact content visibility. Any site on this network with archived content will no longer be able to access it."
 msgstr ""
 
 #. translators: warning about deactivating the plugin with archived content.
-#: assets/js/plugin-screen.js:49
+#: assets/js/plugin-screen.js:40
 msgid "Warning! Deactivating this plugin will remove the 'archive' status and all content in that status will be hidden. To keep that content visible, unarchive it first and then deactivate this plugin."
 msgstr ""

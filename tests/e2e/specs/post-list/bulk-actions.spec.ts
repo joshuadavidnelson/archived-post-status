@@ -2,10 +2,13 @@
  * Pins the 0.4.0 bulk archive / unarchive flow.
  *
  * `Admin\BulkActionHandler` keeps going after a per-item failure and buckets the
- * reason (`locked`, `denied`, `not_found`, `wrong_status`);
+ * reason (`aps_locked`, `denied`, `not_found`, `wrong_status`);
  * `Admin\BulkActionResult` puts the counts on the redirect URL, including a
- * single aggregate `skipped`; `Admin\NoticeBuilder` renders one line per bucket
- * plus the success line with its Undo link.
+ * single aggregate `aps_skipped`; `Admin\NoticeBuilder` renders ONE skip notice led
+ * by that total and broken down by reason, plus the success line with its Undo
+ * link. `aps_locked` and `aps_skipped` are prefixed because core's `edit.php`
+ * Bulk Edit writes the bare `locked` and `skipped` onto its own redirect, and
+ * renders its own notice for `locked`.
  *
  * The `invalid` bucket was deleted in 0.4.0 — no notice and no query arg may
  * reintroduce it.
@@ -101,6 +104,19 @@ async function expectNoInvalidBucket(
 	await expect( noticeWith( page, /invalid/i ) ).toHaveCount( 0 );
 }
 
+/**
+ * Assert the page carries exactly one plugin skip notice and none of core's
+ * own lock notice (which `edit.php` renders for a bare `locked` arg).
+ *
+ * @param page Page under test.
+ */
+async function expectSingleSkipNotice( page: Page ): Promise< void > {
+	const text = await page.locator( '#wpbody-content' ).innerText();
+
+	expect( text ).not.toMatch( /somebody is editing/i );
+	expect( text.match( /\d+ posts? skipped/g ) ).toHaveLength( 1 );
+}
+
 test.describe( 'post list: bulk actions', () => {
 	const created: CreatedPost[] = [];
 	let strings: Awaited< ReturnType< typeof pluginStrings > >;
@@ -164,7 +180,7 @@ test.describe( 'post list: bulk actions', () => {
 			expect(
 				params.get( 'ids' )?.split( ',' ).map( Number ).sort()
 			).toEqual( [ first.id, second.id ].sort() );
-			expect( params.has( 'skipped' ) ).toBe( false );
+			expect( params.has( 'aps_skipped' ) ).toBe( false );
 			await expectNoInvalidBucket( page, params );
 
 			for ( const id of [ first.id, second.id ] ) {
@@ -298,11 +314,12 @@ test.describe( 'post list: bulk actions', () => {
 			noticeWith( page, strings.archived_notice_one )
 		).toBeVisible();
 		await expect(
-			noticeWith( page, strings.locked_notice_one )
+			noticeWith( page, strings.skipped_locked_one )
 		).toBeVisible();
+		await expectSingleSkipNotice( page );
 		expect( params.get( 'archived' ) ).toBe( '1' );
-		expect( params.get( 'locked' ) ).toBe( '1' );
-		expect( params.get( 'skipped' ) ).toBe( '1' );
+		expect( params.get( 'aps_locked' ) ).toBe( '1' );
+		expect( params.get( 'aps_skipped' ) ).toBe( '1' );
 		await expectNoInvalidBucket( page, params );
 
 		expect( ( await postState( requestUtils, free.id ) ).post_status ).toBe(
@@ -311,6 +328,18 @@ test.describe( 'post list: bulk actions', () => {
 		expect(
 			( await postState( requestUtils, locked.id ) ).post_status
 		).toBe( 'publish' );
+	} );
+
+	test( "core's Bulk Edit skip count renders no plugin notice", async ( {
+		admin,
+		page,
+	} ) => {
+		// The redirect shape core's `edit.php` Bulk Edit produces; core renders
+		// its own lock notice for `locked`, and the plugin adds nothing.
+		await admin.visitAdminPage( 'edit.php', 'updated=0&skipped=1&locked=1' );
+
+		await expect( page.locator( '#the-list' ) ).toBeVisible();
+		await expect( noticeWith( page, /skipped/ ) ).toHaveCount( 0 );
 	} );
 
 	test( 'a post the user cannot archive lands in the denied bucket', async ( {
@@ -345,11 +374,11 @@ test.describe( 'post list: bulk actions', () => {
 			noticeWith( page, strings.archived_notice_one )
 		).toBeVisible();
 		await expect(
-			noticeWith( page, strings.denied_notice_one )
+			noticeWith( page, strings.skipped_denied_one )
 		).toBeVisible();
 		expect( params.get( 'archived' ) ).toBe( '1' );
 		expect( params.get( 'denied' ) ).toBe( '1' );
-		expect( params.get( 'skipped' ) ).toBe( '1' );
+		expect( params.get( 'aps_skipped' ) ).toBe( '1' );
 		await expectNoInvalidBucket( page, params );
 
 		expect(
@@ -391,11 +420,11 @@ test.describe( 'post list: bulk actions', () => {
 			noticeWith( page, strings.archived_notice_one )
 		).toBeVisible();
 		await expect(
-			noticeWith( page, strings.wrong_status_notice_one )
+			noticeWith( page, strings.skipped_wrong_status_one )
 		).toBeVisible();
 		expect( params.get( 'archived' ) ).toBe( '1' );
 		expect( params.get( 'wrong_status' ) ).toBe( '1' );
-		expect( params.get( 'skipped' ) ).toBe( '1' );
+		expect( params.get( 'aps_skipped' ) ).toBe( '1' );
 		await expectNoInvalidBucket( page, params );
 
 		expect(
@@ -447,21 +476,16 @@ test.describe( 'post list: bulk actions', () => {
 		const params = await applyBulkAction( page, 'archive' );
 
 		expect( params.get( 'archived' ) ).toBe( '1' );
-		expect( params.get( 'locked' ) ).toBe( '1' );
+		expect( params.get( 'aps_locked' ) ).toBe( '1' );
 		expect( params.get( 'denied' ) ).toBe( '1' );
 		expect( params.get( 'not_found' ) ).toBe( '1' );
-		expect( params.get( 'skipped' ) ).toBe( '3' );
+		expect( params.get( 'aps_skipped' ) ).toBe( '3' );
 		expect( params.get( 'wrong_status' ) ).toBeNull();
 
 		await expect(
-			noticeWith( page, strings.locked_notice_one )
+			noticeWith( page, strings.skipped_mixed_three )
 		).toBeVisible();
-		await expect(
-			noticeWith( page, strings.denied_notice_one )
-		).toBeVisible();
-		await expect(
-			noticeWith( page, strings.not_found_notice_one )
-		).toBeVisible();
+		await expectSingleSkipNotice( page );
 		await expectNoInvalidBucket( page, params );
 	} );
 
@@ -508,7 +532,7 @@ test.describe( 'post list: bulk actions', () => {
 
 		expect( params.get( 'archived' ) ).toBe( '2' );
 		expect( params.get( 'denied' ) ).toBe( '1' );
-		expect( params.get( 'skipped' ) ).toBe( '1' );
+		expect( params.get( 'aps_skipped' ) ).toBe( '1' );
 
 		expect(
 			( await postState( requestUtils, first.id ) ).post_status

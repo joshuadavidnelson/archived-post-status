@@ -204,6 +204,10 @@ final class BulkActionHandler {
 	/**
 	 * Get the redirect URL for post actions.
 	 *
+	 * Strips the plugin's notice args and every `wp_removable_query_args()` name
+	 * (core's one-shot notice args) from the referer, so `edit.php` re-renders
+	 * none of them.
+	 *
 	 * @since 0.4.0
 	 * @param string $post_type The post type.
 	 * @return string
@@ -217,7 +221,7 @@ final class BulkActionHandler {
 			$sendback = PostListUrlBuilder::for_post_type( $post_type );
 		}
 
-		return remove_query_arg( NoticeQueryArg::values(), $sendback );
+		return remove_query_arg( array_merge( NoticeQueryArg::values(), wp_removable_query_args() ), $sendback );
 	}
 
 	/**

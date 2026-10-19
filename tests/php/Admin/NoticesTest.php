@@ -168,7 +168,7 @@ class NoticesTest extends TestCase {
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'unarchived', false )->andReturn( false );
 		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'locked', false )->andReturn( false );
+			->with( 'aps_locked', false )->andReturn( false );
 		// Skip-reason buckets — NoticeBuilder reads them too.
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'denied', false )->andReturn( false );
@@ -176,6 +176,8 @@ class NoticesTest extends TestCase {
 			->with( 'not_found', false )->andReturn( false );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'wrong_status', false )->andReturn( false );
+		\WP_Mock::userFunction( 'get_query_var' )
+			->with( 'aps_skipped', false )->andReturn( false );
 
 		\WP_Mock::userFunction( '_n' )->andReturnUsing(
 			static function ( $singular, $plural, $count ) {
@@ -321,33 +323,31 @@ class NoticesTest extends TestCase {
 	// pluralization or the message string surfaces in CI.
 
 	/**
-	 * When the `locked` query var is set (one or more posts were skipped
+	 * When the `aps_locked` query var is set (one or more posts were skipped
 	 * during a bulk archive because someone else was editing them), the
-	 * notice mentions "not archived" + the count via the `_n` plural form.
+	 * rendered notice is led by the skipped total and names the lock as the
+	 * reason.
 	 *
 	 * @covers ArchivedPostStatus\Admin\Notices::display_notices
 	 */
-	public function test_notice_for_locked_posts_includes_count_and_locked_message() {
+	public function test_notice_for_locked_posts_includes_skipped_lead_and_locked_reason() {
 		\WP_Mock::userFunction( 'get_current_screen' )
 			->andReturn( (object) array( 'base' => 'edit', 'post_type' => 'post' ) );
 
 		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'archived', false )->andReturn( false );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'unarchived', false )->andReturn( false );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'locked', false )->andReturn( '2' );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'denied', false )->andReturn( false );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'not_found', false )->andReturn( false );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'wrong_status', false )->andReturn( false );
-		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'ids', false )->andReturn( false );
+			->andReturnUsing(
+				static fn( $name, $default ) => array( 'aps_locked' => '2', 'aps_skipped' => '2' )[ $name ] ?? $default
+			);
 
-		\WP_Mock::userFunction( '_n' )->andReturn( '2 posts not archived, somebody is editing them.' );
-		\WP_Mock::userFunction( 'number_format_i18n' )->andReturn( '2' );
+		\WP_Mock::userFunction( '_n' )->andReturnUsing(
+			static function ( $singular, $plural, $count ) {
+				return 1 === (int) $count ? $singular : $plural;
+			}
+		);
+		\WP_Mock::userFunction( 'number_format_i18n' )
+			->andReturnUsing( static fn( $n ) => (string) $n );
+		\WP_Mock::userFunction( 'wp_sprintf' )
+			->andReturnUsing( static fn( $format, $list ) => implode( ', ', $list ) );
 
 		global $post_type;
 		$post_type = 'post';
@@ -356,8 +356,7 @@ class NoticesTest extends TestCase {
 		$this->notices->display_notices();
 		$output = ob_get_clean();
 
-		$this->assertStringContainsString( 'not archived', $output );
-		$this->assertStringContainsString( 'somebody is editing', $output );
+		$this->assertStringContainsString( '2 posts skipped: 2 are locked by another user.', $output );
 	}
 
 	/**
@@ -377,13 +376,15 @@ class NoticesTest extends TestCase {
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'unarchived', false )->andReturn( '1' );
 		\WP_Mock::userFunction( 'get_query_var' )
-			->with( 'locked', false )->andReturn( false );
+			->with( 'aps_locked', false )->andReturn( false );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'denied', false )->andReturn( false );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'not_found', false )->andReturn( false );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'wrong_status', false )->andReturn( false );
+		\WP_Mock::userFunction( 'get_query_var' )
+			->with( 'aps_skipped', false )->andReturn( false );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'ids', false )->andReturn( '123' );
 

@@ -227,7 +227,7 @@ class BulkActionHandlerTest extends TestCase {
 
 	/**
 	 * Locked posts (wp_check_post_lock returns a user id) increment the
-	 * 'locked' counter and are skipped — the URL emerges with a `locked=N`
+	 * 'aps_locked' counter and are skipped — the URL emerges with an `aps_locked=N`
 	 * query arg appended via BulkActionResult.
 	 *
 	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::handle
@@ -263,7 +263,7 @@ class BulkActionHandlerTest extends TestCase {
 
 		$this->handler->handle( 'http://example.com/wp-admin/edit.php', 'archive', array( 7 ) );
 
-		$this->assertSame( 1, $captured['locked'] ?? null, 'locked counter should be 1' );
+		$this->assertSame( 1, $captured['aps_locked'] ?? null, 'locked counter should be 1' );
 		$this->assertSame( 0, $captured['archived'] ?? null, 'archived counter should be 0' );
 	}
 
@@ -756,7 +756,7 @@ class BulkActionHandlerTest extends TestCase {
 
 		$this->handler->handle( 'http://example.com/wp-admin/edit.php', 'unarchive', array( 11 ) );
 
-		$this->assertSame( 1, $captured['locked'] ?? null, 'locked counter should be 1' );
+		$this->assertSame( 1, $captured['aps_locked'] ?? null, 'locked counter should be 1' );
 		$this->assertSame( 0, $captured['unarchived'] ?? null, 'unarchived counter should be 0' );
 	}
 
@@ -1011,9 +1011,10 @@ class BulkActionHandlerTest extends TestCase {
 		\WP_Mock::userFunction( 'admin_url' )
 			->with( 'edit.php' )
 			->andReturn( 'http://example.com/wp-admin/edit.php' );
+		\WP_Mock::userFunction( 'wp_removable_query_args' )->andReturn( array( 'locked' ) );
 		\WP_Mock::userFunction( 'remove_query_arg' )
 			->with(
-				array( 'archived', 'unarchived', 'ids', 'locked', 'denied', 'not_found', 'wrong_status', 'skipped' ),
+				array( 'archived', 'unarchived', 'ids', 'aps_locked', 'denied', 'not_found', 'wrong_status', 'aps_skipped', 'locked' ),
 				'http://example.com/wp-admin/edit.php'
 			)
 			->andReturn( 'http://example.com/wp-admin/edit.php' );
@@ -1037,9 +1038,10 @@ class BulkActionHandlerTest extends TestCase {
 		\WP_Mock::userFunction( 'add_query_arg' )
 			->with( 'post_type', 'book', 'http://example.com/wp-admin/edit.php' )
 			->andReturn( 'http://example.com/wp-admin/edit.php?post_type=book' );
+		\WP_Mock::userFunction( 'wp_removable_query_args' )->andReturn( array( 'locked' ) );
 		\WP_Mock::userFunction( 'remove_query_arg' )
 			->with(
-				array( 'archived', 'unarchived', 'ids', 'locked', 'denied', 'not_found', 'wrong_status', 'skipped' ),
+				array( 'archived', 'unarchived', 'ids', 'aps_locked', 'denied', 'not_found', 'wrong_status', 'aps_skipped', 'locked' ),
 				'http://example.com/wp-admin/edit.php?post_type=book'
 			)
 			->andReturn( 'http://example.com/wp-admin/edit.php?post_type=book' );
@@ -1064,9 +1066,10 @@ class BulkActionHandlerTest extends TestCase {
 		\WP_Mock::userFunction( 'admin_url' )
 			->with( 'edit.php' )
 			->andReturn( 'http://example.com/wp-admin/edit.php' );
+		\WP_Mock::userFunction( 'wp_removable_query_args' )->andReturn( array( 'locked' ) );
 		\WP_Mock::userFunction( 'remove_query_arg' )
 			->with(
-				array( 'archived', 'unarchived', 'ids', 'locked', 'denied', 'not_found', 'wrong_status', 'skipped' ),
+				array( 'archived', 'unarchived', 'ids', 'aps_locked', 'denied', 'not_found', 'wrong_status', 'aps_skipped', 'locked' ),
 				'http://example.com/wp-admin/edit.php'
 			)
 			->andReturn( 'http://example.com/wp-admin/edit.php' );
@@ -1087,9 +1090,10 @@ class BulkActionHandlerTest extends TestCase {
 	public function test_get_redirect_url_returns_cleaned_referer_when_referer_is_list_table() {
 		\WP_Mock::userFunction( 'wp_get_referer' )
 			->andReturn( 'http://example.com/wp-admin/edit.php?paged=2&archived=1' );
+		\WP_Mock::userFunction( 'wp_removable_query_args' )->andReturn( array( 'locked' ) );
 		\WP_Mock::userFunction( 'remove_query_arg' )
 			->with(
-				array( 'archived', 'unarchived', 'ids', 'locked', 'denied', 'not_found', 'wrong_status', 'skipped' ),
+				array( 'archived', 'unarchived', 'ids', 'aps_locked', 'denied', 'not_found', 'wrong_status', 'aps_skipped', 'locked' ),
 				'http://example.com/wp-admin/edit.php?paged=2&archived=1'
 			)
 			->andReturn( 'http://example.com/wp-admin/edit.php?paged=2' );
@@ -1097,6 +1101,32 @@ class BulkActionHandlerTest extends TestCase {
 		$result = $this->handler->get_redirect_url( 'post' );
 
 		$this->assertSame( 'http://example.com/wp-admin/edit.php?paged=2', $result );
+	}
+
+	/**
+	 * Core's one-shot notice args on the referer (`wp_removable_query_args()`)
+	 * are stripped along with the plugin's, so `edit.php` re-renders none of
+	 * core's notices on the plugin's redirect.
+	 *
+	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::get_redirect_url
+	 */
+	public function test_get_redirect_url_strips_cores_notice_args_from_the_referer() {
+		\WP_Mock::userFunction( 'wp_get_referer' )
+			->andReturn( 'http://example.com/wp-admin/edit.php?trashed=1&locked=1' );
+		\WP_Mock::userFunction( 'wp_removable_query_args' )->andReturn( array( 'locked', 'trashed' ) );
+		$stripped = array();
+		\WP_Mock::userFunction( 'remove_query_arg' )->andReturnUsing(
+			static function ( $keys ) use ( &$stripped ) {
+				$stripped = $keys;
+				return 'http://example.com/wp-admin/edit.php';
+			}
+		);
+
+		$this->handler->get_redirect_url( 'post' );
+
+		$this->assertContains( 'locked', $stripped );
+		$this->assertContains( 'trashed', $stripped );
+		$this->assertContains( 'archived', $stripped );
 	}
 
 	/**
@@ -1235,7 +1265,7 @@ class BulkActionHandlerTest extends TestCase {
 		$this->assertSame( '300', (string) ( $captured['ids'] ?? '' ), 'ids list must contain only the successful post id' );
 
 		// Aggregate skipped = 2 (denied + wrong_status).
-		$this->assertSame( 2, $captured['skipped'] ?? null, 'aggregate skipped count must be denied+wrong_status' );
+		$this->assertSame( 2, $captured['aps_skipped'] ?? null, 'aggregate skipped count must be denied+wrong_status' );
 
 		$this->assertIsString( $result, 'handle() must return a redirect URL — never throw mid-batch.' );
 	}

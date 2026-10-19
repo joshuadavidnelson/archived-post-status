@@ -12,8 +12,8 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
  * bulk-result counters from the query vars and returns formatted,
  * translation-ready notice strings.
  *
- * The URL's `skipped=N` aggregate is not read here — skips are reported one
- * notice per reason bucket ({@see bucket_names()}).
+ * Skips are reported as one notice led by the URL's `aps_skipped=N` total, followed
+ * by a breakdown of the per-reason buckets ({@see bucket_names()}).
  *
  * Bucket determination never happens here: the `denied` count arrives
  * pre-computed from {@see BulkActionHandler}. The one capability check in this
@@ -25,8 +25,8 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 final class NoticeBuilder {
 
 	/**
-	 * The reason-skip buckets emitted by {@see build_notices()}, in render
-	 * order. Drives the dispatcher in {@see format_bucket_notice()}.
+	 * The reason-skip buckets read by {@see build_notices()}, in the order they
+	 * appear in the skip notice's breakdown.
 	 *
 	 * A method rather than a `const`: an enum case's `->value` fetch is not
 	 * a valid constant expression on this plugin's 8.1 floor.
@@ -79,44 +79,87 @@ final class NoticeBuilder {
 			$notices[] = $this->build_unarchive_notice( absint( $unarchived ), $this->parse_ids( $ids ) );
 		}
 
+		$buckets = array();
 		foreach ( self::bucket_names() as $bucket ) {
 			$count = (int) get_query_var( $bucket, false );
-			if ( $count <= 0 ) {
-				continue;
+			if ( $count > 0 ) {
+				$buckets[ $bucket ] = $count;
 			}
-			$notices[] = $this->format_bucket_notice( $bucket, $count );
+		}
+
+		// A hand-edited URL may carry reasons without a total; the bucket sum then leads.
+		$total = (int) get_query_var( NoticeQueryArg::Skipped->value, false );
+		if ( $total <= 0 ) {
+			$total = array_sum( $buckets );
+		}
+
+		if ( $total > 0 ) {
+			$notices[] = $this->build_skipped_notice( $total, $buckets );
 		}
 
 		return $notices;
 	}
 
 	/**
-	 * Format a single per-bucket reason-skip notice.
+	 * Build the single skip notice: the skipped total, then the per-reason
+	 * breakdown.
+	 *
+	 * @since 0.4.0
+	 *
+	 * @param int                $total   Number of skipped posts.
+	 * @param array<string, int> $buckets Non-zero post count per reason, keyed by
+	 *                                    {@see bucket_names()} entry, in display order.
+	 * @return string The translation-ready notice.
+	 */
+	public function build_skipped_notice( int $total, array $buckets ): string {
+		$reasons = array();
+		foreach ( $buckets as $bucket => $count ) {
+			$reasons[] = $this->format_reason( (string) $bucket, $count );
+		}
+		$reasons = array_filter( $reasons );
+
+		if ( ! $reasons ) {
+			return sprintf(
+				/* translators: %s: Number of posts skipped */
+				_n( '%s post skipped.', '%s posts skipped.', $total, 'archived-post-status' ),
+				number_format_i18n( $total )
+			);
+		}
+
+		return sprintf(
+			/* translators: 1: Number of posts skipped, 2: List of the reasons, each with its own count (e.g. "1 is locked by another user and 2 you are not allowed to change") */
+			_n( '%1$s post skipped: %2$s.', '%1$s posts skipped: %2$s.', $total, 'archived-post-status' ),
+			number_format_i18n( $total ),
+			wp_sprintf( '%l', $reasons )
+		);
+	}
+
+	/**
+	 * Format one reason's count for the skip notice's breakdown.
 	 *
 	 * The strings stay inline in each `match` arm because i18n scanners require
 	 * literal arguments to `_n()`.
 	 *
-	 * @since 0.4.0
-	 *
-	 * @param string $bucket Bucket name (must be one of {@see bucket_names()}).
+	 * @param string $bucket Bucket name (one of {@see bucket_names()}).
 	 * @param int    $count  Non-zero post count for this bucket.
-	 * @return string The translation-ready notice line.
+	 * @return string The fragment, or '' for an unknown bucket.
+	 *
+	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical query-arg-name source.
 	 */
-	public function format_bucket_notice( string $bucket, int $count ): string {
+	private function format_reason( string $bucket, int $count ): string {
 		$message = match ( $bucket ) {
-			'locked' =>
-				/* translators: %s: Number of locked posts */
-				_n( '%s post not archived, somebody is editing it.', '%s posts not archived, somebody is editing them.', $count, 'archived-post-status' ),
-			'denied' =>
+			NoticeQueryArg::Locked->value =>
+				/* translators: %s: Number of posts skipped because another user is editing them */
+				_n( '%s is locked by another user', '%s are locked by another user', $count, 'archived-post-status' ),
+			NoticeQueryArg::Denied->value =>
 				/* translators: %s: Number of posts skipped because the user lacks the capability */
-				_n( '%s post skipped: you are not allowed to perform this action on it.', '%s posts skipped: you are not allowed to perform this action on them.', $count, 'archived-post-status' ),
-			'not_found' =>
+				_n( '%s you are not allowed to change', '%s you are not allowed to change', $count, 'archived-post-status' ),
+			NoticeQueryArg::NotFound->value =>
 				/* translators: %s: Number of posts skipped because they could not be located */
-				_n( '%s post skipped: it no longer exists or its type is unsupported.', '%s posts skipped: they no longer exist or their types are unsupported.', $count, 'archived-post-status' ),
-			'wrong_status' =>
+				_n( '%s no longer exists or is unsupported', '%s no longer exist or are unsupported', $count, 'archived-post-status' ),
+			NoticeQueryArg::WrongStatus->value =>
 				/* translators: %s: Number of posts skipped because their status disqualifies them */
-				_n( '%s post skipped: its status is not eligible for this action.', '%s posts skipped: their status is not eligible for this action.', $count, 'archived-post-status' ),
-			// Unreachable — callers iterate bucket_names(). Present for phpstan.
+				_n( '%s has an ineligible status', '%s have an ineligible status', $count, 'archived-post-status' ),
 			default => '',
 		};
 

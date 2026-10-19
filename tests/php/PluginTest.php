@@ -191,6 +191,56 @@ class PluginTest extends TestCase {
 	}
 
 	/**
+	 * `aps_enable_archive_meta` is the single switch for archive metadata: with
+	 * it off, the admin column that displays the metadata and the sort that
+	 * orders by it are omitted along with the listener that records it. The
+	 * rest of the admin set is unaffected.
+	 *
+	 * @covers ArchivedPostStatus\Plugin::hookables
+	 */
+	public function test_hookables_omits_archive_column_and_sort_in_admin_when_filter_returns_false() {
+		\WP_Mock::onFilter( 'aps_enable_archive_meta' )->with( true )->reply( false );
+		\WP_Mock::userFunction( 'is_admin' )->andReturn( true );
+
+		$names = $this->class_names( $this->invoke_hookables() );
+
+		$this->assertNotContains( ArchivedPostStatus\Archive\ArchiveMetaListener::class, $names );
+		$this->assertNotContains( ArchivedPostStatus\Admin\ArchiveColumn::class, $names );
+		$this->assertNotContains( ArchivedPostStatus\Admin\ArchiveColumnSort::class, $names );
+		$this->assertContains( ArchivedPostStatus\Admin\PostEditor::class, $names );
+		$this->assertContains( ArchivedPostStatus\Admin\Notices::class, $names );
+		$this->assertContains( ArchivedPostStatus\Admin\PostList::class, $names );
+		$this->assertContains( ArchivedPostStatus\Admin\PostActionHandler::class, $names );
+		$this->assertContains( ArchivedPostStatus\Admin\PluginScreen::class, $names );
+	}
+
+	/**
+	 * Every consumer of the switch reads one evaluation, so a callback with
+	 * side effects or a changing answer cannot split the listener from the
+	 * column.
+	 *
+	 * @covers ArchivedPostStatus\Plugin::hookables
+	 */
+	public function test_hookables_applies_archive_meta_filter_once_per_call() {
+		$applied = 0;
+		\WP_Mock::onFilter( 'aps_enable_archive_meta' )
+			->with( true )
+			->reply(
+				new \WP_Mock\InvokedFilterValue(
+					static function () use ( &$applied ) {
+						++$applied;
+						return true;
+					}
+				)
+			);
+		\WP_Mock::userFunction( 'is_admin' )->andReturn( true );
+
+		$this->invoke_hookables();
+
+		$this->assertSame( 1, $applied );
+	}
+
+	/**
 	 * The admin-only set — PostEditor (editor assets + classic-editor
 	 * button), Notices (admin_notices), PostList (post list table),
 	 * PostActionHandler (the single-post archive/unarchive admin actions),

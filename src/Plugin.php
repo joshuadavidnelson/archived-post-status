@@ -77,6 +77,9 @@ final class Plugin {
 	 * `map_meta_cap` filter runs on every capability check anywhere — front
 	 * end, REST, CLI.
 	 *
+	 * `aps_enable_archive_meta` gates every consumer of archive metadata: the
+	 * listener that records it and the admin column and sort that display it.
+	 *
 	 * @return Contracts\HookableInterface[]
 	 */
 	private function hookables(): array {
@@ -89,7 +92,9 @@ final class Plugin {
 			new Settings\HookAdapter(),
 		);
 
-		if ( apply_filters( 'aps_enable_archive_meta', true ) ) {
+		$archive_meta = (bool) apply_filters( 'aps_enable_archive_meta', true );
+
+		if ( $archive_meta ) {
 			$hookables[] = new ArchiveMetaListener();
 		}
 
@@ -100,8 +105,12 @@ final class Plugin {
 			$hookables[] = new Admin\Notices( new Admin\NoticeBuilder() );
 			$hookables[] = new Admin\PostList( $bulk_handler );
 			$hookables[] = new Admin\PostActionHandler( $bulk_handler );
-			$hookables[] = new Admin\ArchiveColumn();
-			$hookables[] = new Admin\ArchiveColumnSort();
+
+			if ( $archive_meta ) {
+				$hookables[] = new Admin\ArchiveColumn();
+				$hookables[] = new Admin\ArchiveColumnSort();
+			}
+
 			$hookables[] = new Admin\PluginScreen();
 		}
 

@@ -7,15 +7,16 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 
 /**
  * The eight query-arg names that carry a bulk archive/unarchive result
- * across the post-list redirect: the action counter, the id list consumed
- * by the undo link, and the four per-reason skip buckets.
+ * across the post-list redirect: the two action counters, the id list the
+ * Undo link reads, the four per-reason skip buckets, and the skipped total.
  *
- * Single source of truth for names that previously had to be hand-copied,
- * identically, across {@see PostList::query_vars()} (also the
- * `removable_query_args` filter callback), {@see BulkActionHandler} (the
- * args stripped before a fresh redirect), and {@see BulkActionResult}
- * (the args written onto it) — a human-maintained sync that this enum
- * removes the need for.
+ * {@see BulkActionResult} writes them, {@see BulkActionHandler} strips them
+ * from the referer before a fresh redirect, and {@see PostList::query_vars()}
+ * registers them as query vars and as `removable_query_args`.
+ *
+ * `aps_locked` and `aps_skipped` are prefixed because core's `edit.php` Bulk
+ * Edit writes the bare `locked` and `skipped` names onto its own redirect,
+ * and renders its own notice for `locked`.
  *
  * @since 0.4.0
  */
@@ -24,11 +25,11 @@ enum NoticeQueryArg: string {
 	case Archived    = 'archived';
 	case Unarchived  = 'unarchived';
 	case Ids         = 'ids';
-	case Locked      = 'locked';
+	case Locked      = 'aps_locked';
 	case Denied      = 'denied';
 	case NotFound    = 'not_found';
 	case WrongStatus = 'wrong_status';
-	case Skipped     = 'skipped';
+	case Skipped     = 'aps_skipped';
 
 	/**
 	 * All eight arg names, in declaration order.

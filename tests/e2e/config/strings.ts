@@ -32,10 +32,10 @@ export interface PluginStrings {
 	archived_notice_many: string;
 	unarchived_notice_one: string;
 	unarchived_notice_many: string;
-	locked_notice_one: string;
-	denied_notice_one: string;
-	not_found_notice_one: string;
-	wrong_status_notice_one: string;
+	skipped_locked_one: string;
+	skipped_denied_one: string;
+	skipped_wrong_status_one: string;
+	skipped_mixed_three: string;
 }
 
 let cached: PluginStrings | null = null;
