@@ -82,7 +82,7 @@ final class ArchiveCommand extends Command {
 			return $lock_error;
 		}
 
-		// --force bypasses the archivable-status whitelist.
+		// --force bypasses the archivable-status whitelist here and in the operation.
 		if ( Utils\get_flag_value( $assoc_args, 'force', false ) ) {
 			return null;
 		}

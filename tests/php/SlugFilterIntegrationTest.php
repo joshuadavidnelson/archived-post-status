@@ -138,6 +138,33 @@ class SlugFilterIntegrationTest extends TestCase {
 	}
 
 	/**
+	 * `$force` skips only the archivable-status whitelist, so a forced archive
+	 * still refuses a post already archived under the *filtered* slug. Without
+	 * `$force` the whitelist refuses `'archived'` first, which masks the
+	 * already-archived comparison.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ArchiveOperation::perform
+	 */
+	public function test_forced_archive_operation_short_circuits_when_post_status_matches_filtered_slug() {
+		\WP_Mock::onFilter( 'aps_post_status_slug' )
+			->with( 'archive' )
+			->reply( 'archived' );
+
+		$post = $this->createMockPost(
+			array(
+				'ID'          => 42,
+				'post_status' => 'archived',
+				'post_type'   => 'post',
+			)
+		);
+
+		\WP_Mock::userFunction( 'get_post' )->with( 42 )->andReturn( $post );
+		\WP_Mock::userFunction( 'wp_update_post' )->never();
+
+		$this->assertFalse( ArchiveOperation::perform( 42, true ) );
+	}
+
+	/**
 	 * Symmetric on the unarchive path: a post whose status matches the
 	 * *filtered* slug (`'archived'`) is treated as archived for the purposes
 	 * of `UnarchiveOperation::perform()`'s eligibility check. Pre-3B the

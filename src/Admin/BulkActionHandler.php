@@ -158,8 +158,9 @@ final class BulkActionHandler {
 		}
 
 		if ( ! $action->perform( $post_id ) ) {
-			// The post existed and the cap passed, so the transition was
-			// rejected by wp_update_post or the aps_pre_archive_post filter.
+			// The operation refuses on the archivable-status whitelist (reachable
+			// only if the status changes after the pre-check), the
+			// aps_pre_archive_post filter, or a failed wp_update_post.
 			// wrong_status is the closest bucket.
 			$result->record_wrong_status( $post_id );
 			return;

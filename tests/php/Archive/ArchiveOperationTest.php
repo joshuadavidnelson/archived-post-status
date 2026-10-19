@@ -93,6 +93,118 @@ class ArchiveOperationTest extends TestCase {
 	}
 
 	/**
+	 * A status outside the archivable set is refused before the
+	 * `aps_pre_archive_post` filter, the archive actions and the write. The
+	 * filter replies `true` here so reaching it would change the result.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ArchiveOperation::perform
+	 */
+	public function test_perform_returns_false_when_status_is_not_archivable() {
+		$post = $this->createMockPost(
+			array(
+				'ID'          => 42,
+				'post_status' => 'trash',
+				'post_type'   => 'post',
+			)
+		);
+
+		\WP_Mock::userFunction( 'get_post' )->with( 42 )->andReturn( $post );
+		\WP_Mock::userFunction( 'wp_update_post' )->never();
+		\WP_Mock::onFilter( 'aps_pre_archive_post' )
+			->with( null, $post, 'trash' )
+			->reply( true );
+
+		$this->assertFalse( ArchiveOperation::perform( 42 ) );
+	}
+
+	/**
+	 * The set is the filtered `aps_archivable_statuses` value, not a fixed
+	 * list: a status a site removed is refused.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ArchiveOperation::perform
+	 */
+	public function test_perform_returns_false_when_status_is_removed_by_the_archivable_statuses_filter() {
+		$post = $this->createMockPost(
+			array(
+				'ID'          => 42,
+				'post_status' => 'draft',
+				'post_type'   => 'post',
+			)
+		);
+
+		\WP_Mock::userFunction( 'get_post' )->with( 42 )->andReturn( $post );
+		\WP_Mock::userFunction( 'wp_update_post' )->never();
+		\WP_Mock::onFilter( 'aps_archivable_statuses' )
+			->with( array( 'publish', 'future', 'draft', 'pending', 'private' ) )
+			->reply( array( 'publish' ) );
+		\WP_Mock::onFilter( 'aps_pre_archive_post' )
+			->with( null, $post, 'draft' )
+			->reply( true );
+
+		$this->assertFalse( ArchiveOperation::perform( 42 ) );
+	}
+
+	/**
+	 * `$force` skips only the status check: a post outside the archivable set
+	 * proceeds through the filter, actions and write.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ArchiveOperation::perform
+	 */
+	public function test_perform_archives_a_non_archivable_status_when_forced() {
+		$post = $this->createMockPost(
+			array(
+				'ID'          => 42,
+				'post_status' => 'trash',
+				'post_type'   => 'post',
+			)
+		);
+
+		\WP_Mock::userFunction( 'get_post' )->with( 42 )->andReturn( $post );
+		\WP_Mock::userFunction( 'wp_update_post' )->once()->andReturn( 42 );
+		\WP_Mock::onFilter( 'aps_pre_archive_post' )
+			->with( null, $post, 'trash' )
+			->reply( null );
+
+		\WP_Mock::expectAction( 'aps_archive_post', 42, 'trash' );
+		\WP_Mock::expectAction( 'aps_archived_post', 42, 'trash', $post );
+
+		$this->assertSame( $post, ArchiveOperation::perform( 42, true ) );
+	}
+
+	/**
+	 * `$force` never overrides the missing-post refusal.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ArchiveOperation::perform
+	 */
+	public function test_perform_returns_false_for_a_missing_post_even_when_forced() {
+		\WP_Mock::userFunction( 'get_post' )->with( 999 )->andReturn( null );
+		\WP_Mock::userFunction( 'wp_update_post' )->never();
+
+		$this->assertFalse( ArchiveOperation::perform( 999, true ) );
+	}
+
+	/**
+	 * `$force` never overrides the already-archived refusal.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ArchiveOperation::perform
+	 */
+	public function test_perform_returns_false_for_an_archived_post_even_when_forced() {
+		$post = $this->createMockPost(
+			array(
+				'ID'          => 42,
+				'post_status' => 'archive',
+				'post_type'   => 'post',
+			)
+		);
+
+		\WP_Mock::userFunction( 'get_post' )->with( 42 )->andReturn( $post );
+		\WP_Mock::userFunction( 'wp_update_post' )->never();
+		\WP_Mock::onFilter( 'aps_pre_archive_post' )->with( null, $post, 'archive' )->reply( true );
+
+		$this->assertFalse( ArchiveOperation::perform( 42, true ) );
+	}
+
+	/**
 	 * Filter short-circuit: a non-null `aps_pre_archive_post` return value
 	 * bypasses the update entirely. Sites use this to veto archival of
 	 * specific posts.

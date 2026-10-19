@@ -94,7 +94,7 @@ class ArchiveActionTest extends TestCase {
 
 		\WP_Mock::userFunction( 'aps_archive_post' )
 			->once()
-			->with( 42 )
+			->with( 42, false )
 			->andReturn( $post );
 
 		\WP_Mock::userFunction( 'aps_unarchive_post' )->never();
@@ -102,6 +102,34 @@ class ArchiveActionTest extends TestCase {
 		$result = ArchiveAction::Archive->perform( 42 );
 
 		$this->assertSame( $post, $result );
+	}
+
+	/**
+	 * `$force` reaches `aps_archive_post()` for the Archive case.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ArchiveAction::perform
+	 */
+	public function test_perform_archive_forwards_force_to_aps_archive_post() {
+		\WP_Mock::userFunction( 'aps_archive_post' )
+			->once()
+			->with( 42, true )
+			->andReturn( true );
+
+		$this->assertTrue( ArchiveAction::Archive->perform( 42, true ) );
+	}
+
+	/**
+	 * `$force` has no meaning for Unarchive and is not passed on.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ArchiveAction::perform
+	 */
+	public function test_perform_unarchive_ignores_force() {
+		\WP_Mock::userFunction( 'aps_unarchive_post' )
+			->once()
+			->with( 42 )
+			->andReturn( true );
+
+		$this->assertTrue( ArchiveAction::Unarchive->perform( 42, true ) );
 	}
 
 	/**
@@ -136,7 +164,7 @@ class ArchiveActionTest extends TestCase {
 	public function test_perform_archive_returns_true_when_aps_archive_post_short_circuits_true() {
 		\WP_Mock::userFunction( 'aps_archive_post' )
 			->once()
-			->with( 42 )
+			->with( 42, false )
 			->andReturn( true );
 
 		$result = ArchiveAction::Archive->perform( 42 );

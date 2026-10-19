@@ -121,7 +121,7 @@ namespace {
 			\WP_Mock::userFunction( 'is_user_logged_in' )->andReturn( false );
 			\WP_Mock::userFunction( 'aps_archive_post' )
 				->once()
-				->with( 42 )
+				->with( 42, true )
 				->andReturn( new \WP_Post( array( 'ID' => 42 ) ) );
 
 			$result = $this->cmd->run( 42, array( 'force' => true ) );
@@ -148,7 +148,7 @@ namespace {
 				->reply( array( 'publish' ) );
 			\WP_Mock::userFunction( 'aps_archive_post' )
 				->once()
-				->with( 42 )
+				->with( 42, false )
 				->andReturn( new \WP_Post( array( 'ID' => 42 ) ) );
 
 			$result = $this->cmd->run( 42, array() );
@@ -265,7 +265,7 @@ namespace {
 			\WP_Mock::userFunction( 'aps_current_user_can_archive' )->never();
 			\WP_Mock::userFunction( 'aps_archive_post' )
 				->once()
-				->with( 42 )
+				->with( 42, false )
 				->andReturn( new \WP_Post( array( 'ID' => 42 ) ) );
 
 			$result = $this->cmd->run( 42, array() );

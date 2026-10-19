@@ -9,6 +9,7 @@
 namespace ArchivedPostStatus\CLI;
 
 use ArchivedPostStatus\Archive\ArchiveAction;
+use WP_CLI\Utils;
 
 // Exit if accessed directly, prevent direct access to this file.
 if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
@@ -62,19 +63,20 @@ abstract class Command {
 			return $validation_error;
 		}
 
-		return $this->execute( $post_id );
+		return $this->execute( $post_id, $assoc_args );
 	}
 
 	/**
 	 * Execute the action via the enum. Returns a success or error CliResult
 	 * shaped from the enum's past-tense verb.
 	 *
-	 * @param int $post_id The post ID to process.
+	 * @param int                  $post_id    The post ID to process.
+	 * @param array<string, mixed> $assoc_args Associative CLI flags; `--force` is passed to the operation.
 	 * @return CliResult
 	 */
-	final protected function execute( int $post_id ): CliResult {
+	final protected function execute( int $post_id, array $assoc_args ): CliResult {
 		$action = $this->action();
-		$result = $action->perform( $post_id );
+		$result = $action->perform( $post_id, (bool) Utils\get_flag_value( $assoc_args, 'force', false ) );
 		if ( ! $result ) {
 			return new CliResult( false, "Failed to {$action->value} post {$post_id}." );
 		}

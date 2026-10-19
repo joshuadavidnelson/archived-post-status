@@ -16,7 +16,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 /**
  * Internal dependencies
  */
-import { ARCHIVED_STATUS_SLUG } from '../../config/roles';
+import { ARCHIVED_STATUS_SLUG, PLUGIN_SLUG } from '../../config/roles';
 import {
 	FIXTURE_TOGGLES,
 	resetFixtures,
@@ -141,6 +141,56 @@ test.describe( 'archive / unarchive round trip', () => {
 		expect( restored.post_status ).toBe( 'publish' );
 		expect( restored.comment_status ).toBe( 'open' );
 		expect( restored.ping_status ).toBe( 'open' );
+	} );
+
+	test.describe( 'a password-protected post', () => {
+		const PASSWORD = 'aps-e2e-secret';
+
+		// A failure between deactivate and activate must not leave the
+		// plugin off for later specs.
+		test.afterEach( async ( { requestUtils } ) => {
+			await requestUtils.activatePlugin( PLUGIN_SLUG );
+		} );
+
+		test( 'keeps its password across archive and unarchive', async ( {
+			requestUtils,
+		} ) => {
+			const post = await seedPost( requestUtils, {
+				title: uniqueTitle( 'Round trip password' ),
+				status: 'publish',
+				password: PASSWORD,
+			} );
+			created.push( post.id );
+
+			const archived = await archivePost( requestUtils, post.id );
+			expect( archived.post_password ).toBe( PASSWORD );
+
+			const restored = await unarchivePost( requestUtils, post.id );
+
+			expect( restored.post_status ).toBe( 'publish' );
+			expect( restored.post_password ).toBe( PASSWORD );
+		} );
+
+		test( 'keeps its password across archive, plugin reactivation and unarchive', async ( {
+			requestUtils,
+		} ) => {
+			const post = await seedPost( requestUtils, {
+				title: uniqueTitle( 'Round trip password reactivation' ),
+				status: 'publish',
+				password: PASSWORD,
+			} );
+			created.push( post.id );
+
+			await archivePost( requestUtils, post.id );
+
+			await requestUtils.deactivatePlugin( PLUGIN_SLUG );
+			await requestUtils.activatePlugin( PLUGIN_SLUG );
+
+			const restored = await unarchivePost( requestUtils, post.id );
+
+			expect( restored.post_status ).toBe( 'publish' );
+			expect( restored.post_password ).toBe( PASSWORD );
+		} );
 	} );
 } );
 

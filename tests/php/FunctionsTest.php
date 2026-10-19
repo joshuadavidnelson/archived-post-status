@@ -338,6 +338,30 @@ class FunctionsTest extends TestCase {
 	}
 
 	/**
+	 * `aps_archive_post()` enforces the archivable-status rule by default and
+	 * `$force` skips it.
+	 *
+	 * @covers ::aps_archive_post
+	 */
+	public function test_aps_archive_post_enforces_archivable_statuses_unless_forced() {
+		$post = $this->createMockPost(
+			array(
+				'ID'          => 42,
+				'post_status' => 'trash',
+			)
+		);
+
+		\WP_Mock::userFunction( 'get_post' )->with( 42 )->andReturn( $post );
+		\WP_Mock::userFunction( 'wp_update_post' )->once()->andReturn( 42 );
+		\WP_Mock::onFilter( 'aps_pre_archive_post' )
+			->with( null, $post, 'trash' )
+			->reply( null );
+
+		$this->assertFalse( aps_archive_post( 42 ) );
+		$this->assertEquals( $post, aps_archive_post( 42, true ) );
+	}
+
+	/**
 	 * `aps_unarchive_post()` is exposed and routes through
 	 * {@see \ArchivedPostStatus\Archive\UnarchiveOperation::perform()} —
 	 * verified by the "post does not exist" short-circuit.

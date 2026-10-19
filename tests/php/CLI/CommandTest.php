@@ -55,8 +55,8 @@ namespace {
 				return $this->ensure_not_locked( $post_id );
 			}
 
-			public function call_execute( int $post_id ): CliResult {
-				return $this->execute( $post_id );
+			public function call_execute( int $post_id, array $assoc_args = array() ): CliResult {
+				return $this->execute( $post_id, $assoc_args );
 			}
 		}
 		// phpcs:enable
@@ -211,7 +211,7 @@ namespace {
 		public function test_execute_returns_success_when_perform_succeeds() {
 			\WP_Mock::userFunction( 'aps_archive_post' )
 				->once()
-				->with( 42 )
+				->with( 42, false )
 				->andReturn( new \WP_Post( array( 'ID' => 42 ) ) );
 
 			$result = $this->cmd->call_execute( 42 );
@@ -222,6 +222,23 @@ namespace {
 		}
 
 		/**
+		 * `--force` is read from the CLI flags and passed to the operation, so
+		 * it can archive a post whose status is outside the archivable set.
+		 *
+		 * @covers ArchivedPostStatus\CLI\Command::execute
+		 */
+		public function test_execute_passes_the_force_flag_to_perform() {
+			\WP_Mock::userFunction( 'aps_archive_post' )
+				->once()
+				->with( 42, true )
+				->andReturn( new \WP_Post( array( 'ID' => 42 ) ) );
+
+			$result = $this->cmd->call_execute( 42, array( 'force' => true ) );
+
+			$this->assertTrue( $result->is_success );
+		}
+
+		/**
 		 * When perform() returns false (the documented contract for "this
 		 * particular post couldn't be archived"), execute() returns an
 		 * error CliResult.
@@ -229,7 +246,7 @@ namespace {
 		 * @covers ArchivedPostStatus\CLI\Command::execute
 		 */
 		public function test_execute_returns_error_when_perform_returns_false() {
-			\WP_Mock::userFunction( 'aps_archive_post' )->with( 42 )->andReturn( false );
+			\WP_Mock::userFunction( 'aps_archive_post' )->with( 42, false )->andReturn( false );
 
 			$result = $this->cmd->call_execute( 42 );
 
@@ -249,7 +266,7 @@ namespace {
 		public function test_run_passes_through_to_execute_when_validate_returns_null() {
 			\WP_Mock::userFunction( 'aps_archive_post' )
 				->once()
-				->with( 42 )
+				->with( 42, false )
 				->andReturn( new \WP_Post( array( 'ID' => 42 ) ) );
 
 			$result = $this->cmd->run( 42, array() );
