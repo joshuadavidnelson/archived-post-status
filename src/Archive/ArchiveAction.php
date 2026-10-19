@@ -112,12 +112,15 @@ enum ArchiveAction: string {
 	 * non-null return straight through, and a site-registered `true` is legal.
 	 *
 	 * @since 0.4.0
-	 * @param int $post_id The post ID to act on.
+	 * @param int  $post_id The post ID to act on.
+	 * @param bool $force   Skip the archivable-status check; ignored by Unarchive.
 	 * @return \WP_Post|bool
+	 *
+	 * @SuppressWarnings("PHPMD.BooleanArgumentFlag") -- `$force` mirrors `wp post archive --force`.
 	 */
-	public function perform( int $post_id ): \WP_Post|bool {
+	public function perform( int $post_id, bool $force = false ): \WP_Post|bool {
 		return match ( $this ) {
-			self::Archive   => aps_archive_post( $post_id ),
+			self::Archive   => aps_archive_post( $post_id, $force ),
 			self::Unarchive => aps_unarchive_post( $post_id ),
 		};
 	}

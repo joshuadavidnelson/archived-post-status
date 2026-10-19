@@ -258,6 +258,43 @@ class PostActionHandlerTest extends TestCase {
 		$this->handler->post_action_archive( 52 );
 	}
 
+	/**
+	 * A post whose status is outside the archivable set is refused by the
+	 * operation, and the handler reports the archive failure message rather
+	 * than redirecting with `archived=1`.
+	 *
+	 * @covers ArchivedPostStatus\Admin\PostActionHandler::post_action_archive
+	 */
+	public function test_post_action_archive_dies_when_the_post_status_is_not_archivable() {
+		\WP_Mock::userFunction( 'check_admin_referer' )->once();
+		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
+		\WP_Mock::userFunction( 'current_user_can' )
+			->with( 'edit_others_posts', 53 )
+			->andReturn( true );
+
+		$post              = new \stdClass();
+		$post->ID          = 53;
+		$post->post_type   = 'post';
+		$post->post_status = 'trash';
+		\WP_Mock::userFunction( 'get_post' )->with( 53 )->andReturn( $post );
+
+		\WP_Mock::userFunction( 'get_post_type_object' )
+			->with( 'post' )
+			->andReturn( (object) array( 'name' => 'post' ) );
+
+		\WP_Mock::userFunction( 'wp_check_post_lock' )
+			->with( 53 )
+			->andReturn( false );
+
+		\WP_Mock::userFunction( 'wp_update_post' )->never();
+		\WP_Mock::userFunction( 'wp_safe_redirect' )->never();
+
+		$this->expectException( \Exception::class );
+		$this->expectExceptionMessageMatches( '/Error in archiving/' );
+
+		$this->handler->post_action_archive( 53 );
+	}
+
 	// -----------------------------------------------------------------------
 	// wp_die() escaping
 	// -----------------------------------------------------------------------

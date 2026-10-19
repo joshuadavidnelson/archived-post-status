@@ -54,29 +54,32 @@ final class ArchiveOperation {
 	 *
 	 * Return value mirrors the procedural ancestor `aps_archive_post()`:
 	 *   - `\WP_Post` on success (the pre-archive snapshot).
-	 *   - `false` on validation failure (missing post, already archived,
-	 *     `wp_update_post` failure).
+	 *   - `false` on validation failure (missing post, already archived, a
+	 *     status outside {@see ArchivableStatuses::all()}, `wp_update_post`
+	 *     failure).
 	 *   - The `aps_pre_archive_post` filter only supports a `bool|null`
 	 *     return: `null` lets archival continue; any other value
 	 *     short-circuits and is returned here as-is. Sites typically
 	 *     return `false` to veto archival.
 	 *
 	 * @since 0.4.0
-	 * @param int $post_id The post ID to archive.
+	 * @param int  $post_id The post ID to archive.
+	 * @param bool $force   Skip the archivable-status check; used by `wp post archive --force`.
 	 * @return \WP_Post|bool
 	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
+	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical slug and archivable-statuses lookups.
+	 * @SuppressWarnings("PHPMD.BooleanArgumentFlag") -- `$force` mirrors `wp post archive --force`.
 	 */
-	public static function perform( int $post_id ): \WP_Post|bool {
+	public static function perform( int $post_id, bool $force = false ): \WP_Post|bool {
 
 		$slug = PostStatusValue::resolved_slug();
 
 		$post = get_post( $post_id );
-		if ( ! $post ) {
+		if ( ! $post || $slug === $post->post_status ) {
 			return false;
 		}
 
-		if ( $slug === $post->post_status ) {
+		if ( ! $force && ! ArchivableStatuses::includes( $post->post_status ) ) {
 			return false;
 		}
 

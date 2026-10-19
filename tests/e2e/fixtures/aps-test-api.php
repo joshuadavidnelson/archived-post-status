@@ -69,6 +69,7 @@ function aps_test_api_describe_post( $post_id ) {
 		'comment_status' => $post->comment_status,
 		'ping_status'    => $post->ping_status,
 		'post_title'     => $post->post_title,
+		'post_password'  => $post->post_password,
 		'link'           => get_permalink( $post ),
 		'meta'           => array(
 			'previous_status' => get_post_meta( $post_id, '_aps_archive_meta_status', true ),

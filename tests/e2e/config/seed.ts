@@ -25,6 +25,7 @@ export interface PostState {
 	comment_status: string;
 	ping_status: string;
 	post_title: string;
+	post_password: string;
 	link: string;
 	meta: {
 		previous_status: string;
@@ -93,6 +94,7 @@ export interface SeedPayload {
 	comment_status?: 'open' | 'closed';
 	ping_status?: 'open' | 'closed';
 	author?: number;
+	password?: string;
 	type?: PostTypeUnderTest[ 'restBase' ];
 }
 

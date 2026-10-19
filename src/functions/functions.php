@@ -225,14 +225,16 @@ function aps_get_archived_post_link( $post = null, $query_args = array(), $archi
  * @see https://developer.wordpress.org/reference/functions/wp_trash_post/
  *
  * @since 0.4.0
- * @param int $post_id
+ * @param int  $post_id
+ * @param bool $force   Skip the archivable-status check.
  * @return bool|WP_Post
  *
  * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to
  * {@see ArchiveOperation::perform()}.
+ * @SuppressWarnings("PHPMD.BooleanArgumentFlag") -- `$force` mirrors `wp post archive --force`.
  */
-function aps_archive_post( $post_id = 0 ) {
-	return ArchiveOperation::perform( (int) $post_id );
+function aps_archive_post( $post_id = 0, $force = false ) {
+	return ArchiveOperation::perform( (int) $post_id, (bool) $force );
 }
 
 /**
