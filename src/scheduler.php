@@ -478,9 +478,39 @@ function aps_scheduler_send_archive_email( $post_id ) {
  * @param int $post_id Post ID.
  * @return void
  */
+/**
+ * Clear scheduled archive when an actual post is deleted or trashed.
+ *
+ * Preserve the original post's archive schedule when WordPress
+ * deletes a revision during preview or revision cleanup.
+ *
+ * @since 0.5.0
+ *
+ * @param int $post_id Post ID.
+ * @return void
+ */
 function aps_scheduler_unschedule_on_delete( $post_id ) {
-	aps_scheduler_clear_schedule( absint( $post_id ) );
+    $post_id = absint( $post_id );
+
+    if ( ! $post_id ) {
+        return;
+    }
+
+    // Never clear the original post's schedule when deleting a revision.
+    if ( wp_is_post_revision( $post_id ) || 'revision' === get_post_type( $post_id ) ) {
+        return;
+    }
+
+    // Protect against revision cleanup triggering this deletion handler.
+    foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 20 ) as $frame ) {
+        if ( isset( $frame['function'] ) && 'wp_delete_post_revision' === $frame['function'] ) {
+            return;
+        }
+    }
+
+    aps_scheduler_clear_schedule( $post_id );
 }
+
 add_action( 'before_delete_post', 'aps_scheduler_unschedule_on_delete' );
 add_action( 'trashed_post', 'aps_scheduler_unschedule_on_delete' );
 
