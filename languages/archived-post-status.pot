@@ -1,5 +1,5 @@
 # Copyright (C) 2026 Joshua David Nelson
-# This file is distributed under the GPL-2.0+.
+# This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
 "Project-Id-Version: Archived Post Status 0.4.0\n"

@@ -11,9 +11,9 @@
 **Minimum PHP version supported:** 8.2  
 **Tested up to PHP version:** 8.5  
 **Minimum WP Version supported:** 6.1  
-**Tested up to WP version:** 7.1.3  
+**Tested up to WP version:** 7.2  
 **Stable tag:** 0.4.0  
-**License:** [GPL-2.0+](https://www.gnu.org/licenses/gpl-2.0.html)  
+**License:** [GPLv2 or later](https://www.gnu.org/licenses/gpl-2.0.html)  
 
 ## Description
 
@@ -73,6 +73,10 @@ Full details in [changelog.md](changelog.md).
 ## Documentation
 
 Learn how to use and extend the plugin at [docs.archivedpoststat.us](https://docs.archivedpoststat.us/)
+
+## Security
+
+Security fixes are released against the latest version, published on [WordPress.org](https://wordpress.org/plugins/archived-post-status/) and in this repository. Please report vulnerabilities privately using **Report a vulnerability** on the [Security tab](https://github.com/joshuadavidnelson/archived-post-status/security/advisories/new), not through public issues or the support forum. See the [general security policy](https://github.com/joshuadavidnelson/.github/blob/main/.github/SECURITY.md) for response times. If the plugin appears abandoned or unresponsive, the [WordPress.org plugin review team](https://developer.wordpress.org/plugins/wordpress-org/plugin-security/reporting-plugin-security-issues/) can be contacted at plugins@wordpress.org.
 
 ## Contributing
 

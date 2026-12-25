@@ -4,9 +4,9 @@ Donate link:       https://joshuadnelson.com/donate/
 Tags:              archive, archived, status, post status
 Requires at least: 6.1
 Requires PHP:      8.2
-Tested up to:      7.1
+Tested up to:      7.2
 Stable tag:        0.4.0
-License:           GPL-2.0+
+License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
 Use an "Archive" status to unpublish content without having to trash it.
@@ -105,7 +105,7 @@ New documentation site at [docs.archivedpoststat.us](https://docs.archivedpostst
 - Added PHPUnit and Jest test suites, static analysis, and coding standards checks to the project.
 - Increase minimum supported PHP to 8.2, as 8.1 is end of life.
 - Increase minimum WordPress version to 6.1, to align with the PHP version.
-- Tested up to WordPress 7.1.3.
+- Tested up to WordPress 7.2.
 - Tested up to PHP 8.5.
 
 **Removed**
