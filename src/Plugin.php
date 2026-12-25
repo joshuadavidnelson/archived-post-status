@@ -6,7 +6,7 @@
  * @since   0.4.0
  * @package ArchivedPostStatus
  * @author  Joshua David Nelson <josh@joshuadnelson.com>, fjarrett
- * @license GPL-2.0+
+ * @license GPL-2.0-or-later
  */
 
 namespace ArchivedPostStatus;

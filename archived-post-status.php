@@ -25,7 +25,7 @@
  * Author URI:  https://joshuadnelson.com
  * Text Domain: archived-post-status
  * Domain Path: /languages
- * License:     GPL-2.0+
+ * License:     GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  */
 
