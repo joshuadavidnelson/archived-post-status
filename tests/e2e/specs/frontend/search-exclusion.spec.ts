@@ -1,8 +1,3 @@
-/**
- * Pins that an anonymous visitor's front-end search results omit archived
- * posts. Exercises the archived status's `public => false` registration in
- * `PostStatus::status_args()`.
- */
 
 /**
  * WordPress dependencies
@@ -50,10 +45,7 @@ test.describe( 'frontend: archived posts are excluded from search results', () =
 
 		await page.goto( `/?s=${ encodeURIComponent( term ) }` );
 
-		// The control post proves the search actually ran against this term,
-		// so the absence assertion below cannot pass vacuously. Scoped to the
-		// level-2 result heading: the theme's "More posts" widget renders
-		// unrelated recent posts as h3s on the same page.
+		// Proves the search ran. The "More posts" widget uses h3.
 		await expect(
 			page
 				.getByRole( 'heading', { level: 2, name: visibleTitle } )

@@ -1,14 +1,4 @@
-/**
- * Pins the deactivation warning on the Plugins screen.
- *
- * `assets/js/plugin-screen.js` (enqueued by `Admin\PluginScreen`) confirms
- * before deactivating this plugin whenever archived content exists —
- * deactivating unregisters the archived post status, which would leave that
- * content in limbo. With no archived content, the confirm is skipped
- * entirely and the Deactivate link behaves like any other plugin's. The same
- * confirm also fires on Bulk Actions -> Deactivate when this plugin's row is
- * among the checked items.
- */
+/** Deactivating asks for confirmation while archived content exists. */
 
 /**
  * WordPress dependencies
@@ -23,24 +13,10 @@ import { PLUGIN_SLUG } from '../../config/roles';
 import { archivePost, deletePosts, seedPost, uniqueTitle } from '../../config/seed';
 import { wpCli } from '../../config/wp-cli';
 
-/**
- * Handle of the deactivation-warning script, as WordPress renders its
- * `<script>` id.
- */
 const PLUGIN_SCREEN_SCRIPT = 'script#aps-plugin-screen-js';
 
-/**
- * The plugin row on `plugins.php`, keyed by the same `data-slug` the
- * production JS itself queries.
- */
 const PLUGIN_ROW = `tr[data-slug="${ PLUGIN_SLUG }"]`;
 
-/**
- * Whether the plugin under test is currently active, per the core plugins
- * REST endpoint.
- *
- * @param requestUtils Admin request utils.
- */
 async function isPluginActive( requestUtils: RequestUtils ): Promise< boolean > {
 	const plugins = await requestUtils.rest< Array< { plugin: string; status: string } > >( {
 		path: '/wp/v2/plugins',
@@ -58,8 +34,7 @@ test.describe( 'plugins screen: deactivation warning', () => {
 
 	test.afterEach( async ( { requestUtils } ) => {
 		await deletePosts( requestUtils, created.splice( 0 ) );
-		// Safety net regardless of which path a test took above — every
-		// other spec depends on the plugin being active.
+		// Every other spec needs the plugin active.
 		await requestUtils.activatePlugin( PLUGIN_SLUG );
 	} );
 
@@ -110,8 +85,6 @@ test.describe( 'plugins screen: deactivation warning', () => {
 		await admin.visitAdminPage( 'plugins.php' );
 
 		page.once( 'dialog', ( dialog ) => dialog.dismiss() );
-		// The click handler calls preventDefault() on dismiss, so no
-		// navigation follows — nothing here to await beyond the click.
 		await page.locator( PLUGIN_ROW ).locator( '.deactivate a' ).click();
 
 		expect( page.url() ).toContain( 'plugins.php' );
@@ -162,9 +135,6 @@ test.describe( 'plugins screen: deactivation warning', () => {
 		await page.locator( '#bulk-action-selector-top' ).selectOption( 'deactivate-selected' );
 
 		page.once( 'dialog', ( dialog ) => dialog.dismiss() );
-		// As with the single-link dismiss test above, preventDefault() on
-		// dismiss blocks the form submit outright — nothing here to await
-		// beyond the click.
 		await page.locator( '#doaction' ).click();
 
 		expect( page.url() ).toContain( 'plugins.php' );
@@ -176,9 +146,7 @@ test.describe( 'plugins screen: deactivation warning', () => {
 		page,
 		requestUtils,
 	} ) => {
-		// This test's premise is a truly clean slate: purge any archived
-		// posts left behind by an abnormally terminated earlier run (a
-		// cleanup trap cannot fire on SIGKILL).
+		// Clear archived posts left by a run that was killed.
 		await wpCli( [
 			'eval',
 			'foreach ( get_posts( array( "post_status" => "archive", "post_type" => "any", "numberposts" => -1, "fields" => "ids" ) ) as $stray ) { wp_delete_post( $stray, true ); }',

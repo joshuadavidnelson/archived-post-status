@@ -1,11 +1,6 @@
 /**
- * Pins the 0.3.12 front-end title contract and the listing exclusion.
- *
- * - `Frontend\ArchiveTitle` prefixes archived titles with the archived label and
- *   a separator, and both are filterable (`aps_title_label`,
- *   `aps_title_label_before`, `aps_title_separator`).
- * - Archived posts do not leak into the blog listing for visitors who cannot
- *   view archived content.
+ * Archived titles carry a filterable label, and archived posts stay out of the
+ * blog listing.
  */
 
 /**
@@ -99,8 +94,6 @@ test.describe( 'frontend: archived title label', () => {
 		const archived = await archivePost( requestUtils, post.id );
 		await page.goto( archived.link );
 
-		// `aps_title_label_before` is false, so ArchiveTitle appends the
-		// separator and label in that order.
 		await expect( page.locator( POST_TITLE ) ).toHaveText(
 			`${ title }${ FIXTURE_TITLE_SEPARATOR }${ FIXTURE_TITLE_LABEL }`
 		);
@@ -137,8 +130,7 @@ test.describe( 'frontend: archived posts are excluded from the blog listing', ()
 
 		await page.goto( '/' );
 
-		// The control post proves the listing rendered at all, so the absence
-		// assertion below cannot pass vacuously.
+		// Proves the listing rendered.
 		await expect(
 			page.getByRole( 'link', { name: visibleTitle, exact: true } )
 		).toBeVisible();

@@ -1,39 +1,6 @@
 /**
- * The capability matrix: role x action, asserted in BOTH directions.
- *
- * This is the class of bug the PHP unit suite cannot see — a capability that is
- * resolved correctly in isolation but never actually enforced at the surface a
- * user touches. Every case below therefore drives the real screen or the real
- * URL as the role in question.
- *
- * Defaults under test (`Archive\ViewCapability`, `Archive\ArchiveCapability`)
- * are ownership-aware: a post's own author passes via the post type's
- * `edit_posts` primitive; anyone else needs its `edit_others_posts` (archive /
- * unarchive) or `read_private_posts` (view). The matrix seeds each role's
- * posts AS that role, so the author row exercises the own-content grants;
- * the dedicated describe below it pins the other-authors denial.
- *
- * Capability-outcome cases (view / row actions / the bulk checkbox) run
- * against every {@link POST_TYPES} entry. `page` surfaces a real WordPress
- * difference along the way: the stock Author role holds no Page capability
- * at all (core's `populate_roles()` gives Page capabilities to Editor and
- * Administrator only), so `expectedFor()` below overrides the author row for
- * `page` rather than assuming MATRIX applies uniformly — and the author's
- * `edit.php?post_type=page` describe-block tests are skipped for the same
- * reason, with a comment at each. Cases that never reach a post-type
- * primitive (the read-only editor lockout, the anonymous view check, the
- * capability-filter boundary tests) stay on a single post type — see the
- * comment at each for why.
- *
- * The next-to-last describe re-runs the archive axis with
- * `aps_default_archive_capability` and `aps_default_unarchive_capability`
- * filtered to `manage_options`, which is the boundary-move scenario: the
- * filter must actually move the boundary, not just be consulted. The last
- * describe repeats that scenario for `aps_default_read_capability` alone:
- * `RowActionPolicy::for_post()` strips the `view` row action when a user can
- * unarchive a post but not view it, a combination stock roles never produce
- * (every stock role holding `edit_others_posts` also holds
- * `read_private_posts`).
+ * What each role can do with its own posts, other people's posts, and with the
+ * capability filters on.
  */
 
 /**
@@ -81,15 +48,7 @@ test.beforeAll( async ( { requestUtils } ) => {
 	) );
 } );
 
-/**
- * Expected answers per role, for a post the role authored itself.
- *
- * `listsPosts` is core's own `edit_posts` gate, included so the subscriber row
- * asserts the "cannot even get to the screen" direction rather than silently
- * skipping.
- *
- * Uniform across {@link POST_TYPES} with one exception — see `expectedFor()`.
- */
+/** Expected answers for a post the role authored itself. */
 const MATRIX = {
 	administrator: { canView: true, canArchive: true, listsPosts: true },
 	editor: { canView: true, canArchive: true, listsPosts: true },
@@ -99,10 +58,6 @@ const MATRIX = {
 
 type MatrixRole = keyof typeof MATRIX;
 
-/**
- * A MATRIX cell shape, widened off the `as const` literals so `expectedFor()`
- * can return either a matrix row or a computed override.
- */
 interface MatrixExpectation {
 	canView: boolean;
 	canArchive: boolean;
@@ -110,19 +65,8 @@ interface MatrixExpectation {
 }
 
 /**
- * Resolve the expected matrix cell for a role x post type combination.
- *
- * Uniform across post types, with one exception: WordPress's stock Author
- * role (`populate_roles()`) is never granted any Page capability at all —
- * `edit_pages` and friends are Editor+ only — so an author has no more
- * standing over a page than a subscriber does. `post` gives the author role
- * `edit_posts` on their own content, and the `aps_book` fixture deliberately
- * grants the `book`-equivalent (see `tests/e2e/fixtures/aps-cpt.php`), so
- * `post` and `book` both match `MATRIX` unmodified; only `author` x `page`
- * diverges.
- *
- * @param role     Role under test.
- * @param postType Post type under test.
+ * Core's Author role has no Page capabilities, so it is treated as a subscriber
+ * there.
  */
 function expectedFor(
 	role: MatrixRole,
@@ -136,22 +80,8 @@ function expectedFor(
 }
 
 /**
- * The `wp_die()` copy shown when a role cannot reach a post type's list
- * screen (the `! expected.listsPosts` branch below).
- *
- * Normally WordPress's own admin-menu gate
- * (`user_can_access_admin_page()` in `wp-admin/includes/menu.php`) blocks the
- * request before `edit.php` ever runs its own checks, producing the generic
- * message — that gate is keyed off `$pagenow` (`edit.php`), not the
- * `post_type` query arg, so it cannot tell Posts and Pages apart. The one
- * combination under test where that matters: the author role holds
- * `edit_posts`, which gives it a real `edit.php` menu entry (for Posts), so
- * it clears this coarse, type-blind gate for `page` too — then `edit.php`'s
- * own `current_user_can( $post_type_object->cap->edit_posts )` check, which
- * IS type-aware, stops it a moment later with its own distinct copy.
- *
- * @param role     Role under test.
- * @param postType Post type under test.
+ * An author passes core's menu check for `page` through their Posts menu, then
+ * fails the `edit.php` check, which has its own message.
  */
 function deniedScreenMessage(
 	role: MatrixRole,
@@ -164,14 +94,7 @@ function deniedScreenMessage(
 	return 'Sorry, you are not allowed to access this page.';
 }
 
-/**
- * Explain why a screen-dependent "author acting on another author's content"
- * test is skipped for `page` — the author cannot reach that type's list
- * screen at all, so there is no "reaches the list, denied per-row" scenario
- * left to assert.
- *
- * @param postType Post type under test.
- */
+/** An author cannot reach the Pages list, so tests that need it are skipped. */
 function authorUnreachableReason( postType: PostTypeUnderTest ): string {
 	return (
 		'the stock Author role holds no Page capability at all, so the ' +
@@ -182,15 +105,7 @@ function authorUnreachableReason( postType: PostTypeUnderTest ): string {
 	);
 }
 
-/**
- * Resolve the user id a role's seeded content should be authored by.
- *
- * Posts are authored by the role under test so the author row exercises "my own
- * post", which is the only case where an author has any standing at all.
- *
- * @param requestUtils Admin request utils.
- * @param role         Role under test.
- */
+/** Each role authors its own seeded posts. */
 async function authorIdFor(
 	requestUtils: Parameters< typeof roleUserIds >[ 0 ],
 	role: MatrixRole
@@ -204,23 +119,11 @@ async function authorIdFor(
 	return users[ ROLE_USERS[ role ].username ];
 }
 
-/**
- * A post created during a test, tagged with the REST base `deletePosts()`
- * needs to remove it again. A describe block that loops `POST_TYPES` seeds
- * more than one type into the same `created` array, so a single hardcoded
- * base would silently fail to delete anything but `post`.
- */
 interface CreatedPost {
 	id: number;
 	type: PostTypeUnderTest[ 'restBase' ];
 }
 
-/**
- * Delete every tracked post, grouped by REST base.
- *
- * @param requestUtils Admin request utils.
- * @param posts        Posts pushed onto a describe block's `created` array.
- */
 async function deleteCreated(
 	requestUtils: Parameters< typeof deletePosts >[ 0 ],
 	posts: CreatedPost[]
@@ -302,20 +205,14 @@ for ( const role of Object.keys( MATRIX ) as MatrixRole[] ) {
 				);
 
 				if ( ! expected.listsPosts ) {
-					// Core stops the role at the screen itself, before the
-					// plugin is ever consulted — the subscriber for every
-					// type, and the author for `page` specifically (the
-					// stock Author role holds no Page capability at all).
-					// Which wp_die() copy depends on which gate stops them;
-					// see deniedScreenMessage().
+					// Core refuses the screen before the plugin runs.
 					await expect( page.locator( 'body' ) ).toContainText(
 						deniedScreenMessage( role, postType )
 					);
 					return;
 				}
 
-				// Pin the row first: a "no Archive link" assertion would pass just
-				// as happily against a list that rendered no rows at all.
+				// Proves the row rendered.
 				await expect( rowLocator( page, post.id ) ).toBeVisible();
 				await expect(
 					rowActionLocator( page, post.id, 'archive' )
@@ -357,12 +254,6 @@ for ( const role of Object.keys( MATRIX ) as MatrixRole[] ) {
 			} );
 		}
 
-		// Deliberately NOT parameterized over POST_TYPES: PostEditorGuard's
-		// map_meta_cap deny (src/Admin/PostEditorGuard.php::deny_editing_archived())
-		// appends an unconditional 'do_not_allow' for any archived post while
-		// read-only mode is active. It keys off post status only — never a
-		// post-type primitive — so every type produces the identical 500 +
-		// message. Looping here would triple the runtime for no signal.
 		test( 'cannot open an archived post in the editor', async ( {
 			page,
 			requestUtils,
@@ -377,7 +268,6 @@ for ( const role of Object.keys( MATRIX ) as MatrixRole[] ) {
 
 			const response = await page.goto( editUrl( post.id ) );
 
-			// Read-only mode is on for everybody — no role is an exception.
 			expect( response?.status() ).toBe( 500 );
 			await expect( page.locator( 'body' ) ).toContainText(
 				READ_ONLY_MESSAGE
@@ -396,11 +286,6 @@ test.describe( 'roles: anonymous', () => {
 		await deletePosts( requestUtils, created.splice( 0 ) );
 	} );
 
-	// Deliberately NOT parameterized over POST_TYPES: ViewCapability's
-	// ownership fallback (author_owns_and_can_edit()) returns false before it
-	// ever reads a post-type primitive, because an anonymous request has no
-	// current user (`$user_id` is always 0) — there is no primitive
-	// resolution here to exercise for any type.
 	test( 'cannot view an archived post on the front end', async ( {
 		page,
 		requestUtils,
@@ -437,7 +322,6 @@ test.describe( "roles: author on another author's content", () => {
 			const title = uniqueTitle(
 				`Matrix other-author view ${ postType.key }`
 			);
-			// Authored by the admin (user 1) — not the author under test.
 			const post = await seedPost( requestUtils, {
 				title,
 				status: 'publish',
@@ -518,17 +402,9 @@ test.describe( "roles: author on another author's content", () => {
 				authorUnreachableReason( postType )
 			);
 
-			// PostEditorGuard denies edit_post on every archived post while
-			// read-only mode is active — including to this row's own author's
-			// account, if it belonged to them — so core itself would drop both
-			// checkboxes below. PostList::show_archived_row_checkbox() restores
-			// the checkbox per row, ownership-aware, via
-			// aps_current_user_can_unarchive(). This test pins both outcomes of
-			// that restore in one list view.
+			// Read-only mode denies `edit_post`, so core drops both checkboxes.
+			// The plugin restores only the one the author may unarchive.
 
-			// Foreign: authored by the admin (user 1). The author under test has
-			// neither edit_others_posts nor authorship of this row, so the
-			// restore must not fire and the checkbox must stay absent.
 			const foreign = await seedPost( requestUtils, {
 				title: uniqueTitle(
 					`Matrix other-author checkbox foreign ${ postType.key }`
@@ -540,11 +416,6 @@ test.describe( "roles: author on another author's content", () => {
 			created.push( { id: foreign.id, type: postType.restBase } );
 			await archivePost( requestUtils, foreign.id );
 
-			// Own: authored by the author under test. They hold edit_posts on
-			// their own content, so the restore must fire. Seeded into the same
-			// archived list view as the foreign row above: without this half, a
-			// regression that hid every checkbox unconditionally would pass
-			// silently.
 			const own = await seedPost( requestUtils, {
 				title: uniqueTitle(
 					`Matrix other-author checkbox own ${ postType.key }`
@@ -563,8 +434,7 @@ test.describe( "roles: author on another author's content", () => {
 				} ) }`
 			);
 
-			// Pin both rows first: a checkbox assertion means nothing against a
-			// row that never rendered.
+			// Proves both rows rendered.
 			await expect( rowLocator( page, foreign.id ) ).toBeVisible();
 			await expect( rowLocator( page, own.id ) ).toBeVisible();
 
@@ -576,17 +446,10 @@ test.describe( "roles: author on another author's content", () => {
 	}
 } );
 
-// Deliberately NOT parameterized over POST_TYPES: the fixture filter
-// (tests/e2e/fixtures/aps-cap-filter.php) returns the literal 'manage_options'
-// whenever it is enabled, ignoring the default capability it was passed —
-// so it overrides ArchiveCapability's post-type-primitive resolution outright
-// rather than narrowing it. There is no per-type behaviour left to observe
-// once the filter is on.
 test.describe( 'roles: aps_default_*_capability moves the boundary', () => {
 	const created: number[] = [];
 
 	test.beforeEach( async ( { requestUtils } ) => {
-		// Both archive capabilities become `manage_options`.
 		await setFixtures( requestUtils, {
 			[ FIXTURE_TOGGLES.capFilter ]: true,
 		} );
@@ -613,9 +476,7 @@ test.describe( 'roles: aps_default_*_capability moves the boundary', () => {
 			await archivePost( requestUtils, archived.id );
 
 			await page.goto( `/wp-admin/edit.php?${ postListQuery() }` );
-			// Both rows are still listed to the editor — only the action is
-			// gone. Without this pin the assertions below would survive a
-			// regression that dropped the rows entirely.
+			// Proves both rows rendered.
 			await expect( rowLocator( page, archivable.id ) ).toBeVisible();
 			await expect(
 				rowActionLocator( page, archivable.id, 'archive' )
@@ -646,8 +507,6 @@ test.describe( 'roles: aps_default_*_capability moves the boundary', () => {
 			created.push( archivable.id, archived.id );
 			await archivePost( requestUtils, archived.id );
 
-			// Control for the editor case above: the filter narrowed the
-			// capability, it did not disable the feature.
 			await page.goto( `/wp-admin/edit.php?${ postListQuery() }` );
 			await expect(
 				rowActionLocator( page, archivable.id, 'archive' )
@@ -687,8 +546,7 @@ test.describe( 'roles: aps_default_read_capability moves the boundary', () => {
 			requestUtils,
 		} ) => {
 			const title = uniqueTitle( 'Filtered read cap editor view' );
-			// Authored by the admin (default seed author): the editor's own
-			// ownership fallback in ViewCapability must not rescue this case.
+			// Another author's post, so ownership does not grant access.
 			const post = await seedPost( requestUtils, {
 				title,
 				status: 'publish',
@@ -702,9 +560,6 @@ test.describe( 'roles: aps_default_read_capability moves the boundary', () => {
 			await expect( page.getByText( title ) ).toHaveCount( 0 );
 		} );
 
-		// RowActionPolicy::for_post() strips the `view` row action from an
-		// unarchive-eligible row when the viewer cannot view archived
-		// content.
 		test( 'loses the View row action but keeps Unarchive', async ( {
 			page,
 			requestUtils,
@@ -733,9 +588,6 @@ test.describe( 'roles: aps_default_read_capability moves the boundary', () => {
 	} );
 
 	test.describe( 'as the administrator', () => {
-		// Control for both editor cases above: manage_options is the
-		// administrator's native capability regardless of the filter, so the
-		// boundary move must not cost the administrator any access.
 		test( 'keeps front-end view access to an archived post', async ( {
 			page,
 			requestUtils,

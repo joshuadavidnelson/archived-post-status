@@ -1,10 +1,4 @@
-/**
- * Pins the inline row actions added by `Admin\RowActionPolicy`.
- *
- * Archivable rows offer Archive, archived rows offer Unarchive, each action
- * performs the transition and lands back on the list table, and archived rows
- * lose the row actions that do not apply to read-only content.
- */
+/** Row actions: Archive on archivable rows, Unarchive on archived ones. */
 
 /**
  * WordPress dependencies
@@ -32,23 +26,11 @@ import {
 import type { PostTypeUnderTest } from '../../config/seed';
 import { pluginStrings } from '../../config/strings';
 
-/**
- * A post created during a test, tagged with the REST base `deletePosts()`
- * needs to remove it again. Several tests below loop {@link POST_TYPES},
- * seeding more than one type into the same `created` array, so a single
- * hardcoded base would silently fail to delete anything but `post`.
- */
 interface CreatedPost {
 	id: number;
 	type: PostTypeUnderTest[ 'restBase' ];
 }
 
-/**
- * Delete every tracked post, grouped by REST base.
- *
- * @param requestUtils Admin request utils.
- * @param posts        Posts pushed onto the describe block's `created` array.
- */
 async function deleteCreated(
 	requestUtils: Parameters< typeof deletePosts >[ 0 ],
 	posts: CreatedPost[]
@@ -66,14 +48,7 @@ async function deleteCreated(
 	);
 }
 
-/**
- * Reveal a row's action links, which the list table keeps off-screen until the
- * row is hovered, then click one.
- *
- * @param page   Page under test.
- * @param id     Post id.
- * @param action Row action key.
- */
+/** Hover a row to reveal its actions, then click one. */
 async function clickRowAction(
 	page: import('@playwright/test').Page,
 	id: number,
@@ -98,21 +73,6 @@ test.describe( 'post list: row actions', () => {
 		await deleteCreated( requestUtils, created.splice( 0 ) );
 	} );
 
-	// The four tests below loop every {@link POST_TYPES} entry: the Archive /
-	// Unarchive row action links only exist because
-	// `RowActionPolicy::for_post()` is wired per post type via the
-	// `{type}_row_actions` filter (src/Admin/PostList.php::hooks()) — a
-	// registration loop that only wired `post` would leave `page`/`book`
-	// rows with no Archive/Unarchive link at all. Confirmed observable by
-	// mutating that loop directly: `page`'s Unarchive link disappeared while
-	// `post`'s did not (see the task report for the mutation results). The
-	// Edit / Quick Edit absence asserted inside the third test below is
-	// NOT part of that signal — core withholds both unconditionally once
-	// PostEditorGuard denies `edit_post` for any archived post (read-only
-	// mode, the suite's stock default), regardless of whether
-	// `{type}_row_actions` ever runs. They stay asserted because they are
-	// still true and worth pinning; the per-type coverage in this describe
-	// block comes from the archive/unarchive assertions.
 	for ( const postType of POST_TYPES ) {
 		test( `${ postType.label }: the Archive row action archives the post and returns to the list`, async ( {
 			admin,
@@ -246,19 +206,12 @@ test.describe( 'post list: row actions', () => {
 			await expect(
 				rowActionLocator( page, post.id, 'unarchive' )
 			).toHaveCount( 0 );
-			// Editing an unarchived post is untouched by the plugin.
 			await expect(
 				rowLocator( page, post.id ).locator( '.row-actions .edit' )
 			).toHaveCount( 1 );
 		} );
 	}
 
-	// Deliberately NOT parameterized over POST_TYPES: the "All" view
-	// exclusion comes from register_post_status()'s single
-	// `show_in_admin_all_list` arg (src/Status/PostStatus.php::status_args()),
-	// registered ONCE for every supported post type in one
-	// register_post_status() call (`'post_type' => aps_get_supported_post_types()`)
-	// — there is no per-type hook here for a registration-loop bug to break.
 	test( 'archived posts are hidden from the All view', async ( {
 		admin,
 		page,

@@ -1,15 +1,6 @@
 /**
- * Toggles for the mu-plugin fixtures mapped into `wp-content/mu-plugins/`.
- *
- * Every fixture registers its hooks unconditionally and stays inert until its
- * option is switched on, so a spec that does not opt in sees stock plugin
- * behaviour. Each toggle is a registered setting with `show_in_rest`, so it can
- * be flipped over `PUT /wp/v2/settings` — one request instead of a WP-CLI round
- * trip.
- *
- * Only ever flip these on the tests instance (:8889); the same files are mapped
- * into the :8888 dev site and a toggle left on there survives until it is
- * deleted. `resetFixtures()` in an `afterEach`/`afterAll` is not optional.
+ * Toggles for the mu-plugin fixtures: options set over `PUT /wp/v2/settings`,
+ * all off by default. Reset them after each spec.
  *
  * @see tests/e2e/fixtures/
  */
@@ -19,9 +10,6 @@
  */
 import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
-/**
- * Option name of each fixture toggle, keyed by a readable alias.
- */
 export const FIXTURE_TOGGLES = {
 	/** `aps_default_archive|unarchive_capability` -> `manage_options`. */
 	capFilter: 'aps_test_cap_filter_enabled',
@@ -44,9 +32,6 @@ export const FIXTURE_TOGGLES = {
 export type FixtureToggle =
 	( typeof FIXTURE_TOGGLES )[ keyof typeof FIXTURE_TOGGLES ];
 
-/**
- * Value each toggle returns to when a spec is done with it.
- */
 const TOGGLE_OFF: Record< FixtureToggle, boolean | number > = {
 	[ FIXTURE_TOGGLES.capFilter ]: false,
 	[ FIXTURE_TOGGLES.readCapFilter ]: false,
@@ -58,26 +43,12 @@ const TOGGLE_OFF: Record< FixtureToggle, boolean | number > = {
 	[ FIXTURE_TOGGLES.disableArchiveMeta ]: false,
 };
 
-/**
- * Label the title fixture writes when it is switched on.
- *
- * @see tests/e2e/fixtures/aps-title-filters.php — `APS_TEST_TITLE_LABEL`.
- */
+/** Must match `APS_TEST_TITLE_LABEL` in aps-title-filters.php. */
 export const FIXTURE_TITLE_LABEL = 'Retired';
 
-/**
- * Separator the title fixture writes when it is switched on.
- *
- * @see tests/e2e/fixtures/aps-title-filters.php — `APS_TEST_TITLE_SEPARATOR`.
- */
+/** Must match `APS_TEST_TITLE_SEPARATOR` in aps-title-filters.php. */
 export const FIXTURE_TITLE_SEPARATOR = ' :: ';
 
-/**
- * Switch one or more fixture toggles.
- *
- * @param requestUtils Admin request utils.
- * @param toggles      Map of option name to value.
- */
 export async function setFixtures(
 	requestUtils: RequestUtils,
 	toggles: Partial< Record< FixtureToggle, boolean | number > >
@@ -89,12 +60,7 @@ export async function setFixtures(
 	} );
 }
 
-/**
- * Switch the named toggles back off.
- *
- * @param requestUtils Admin request utils.
- * @param toggles      Toggles to reset. Defaults to every known toggle.
- */
+/** Switch the named toggles off, or every toggle by default. */
 export async function resetFixtures(
 	requestUtils: RequestUtils,
 	toggles: FixtureToggle[] = Object.values( FIXTURE_TOGGLES )

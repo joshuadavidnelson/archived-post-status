@@ -14,14 +14,6 @@ interface UserRecord {
 	username?: string;
 }
 
-/**
- * Whether a REST failure means "that login is already taken".
- *
- * `RequestUtils.rest()` throws the parsed error body, so the WordPress error
- * code is on the thrown value.
- *
- * @param error Value thrown by a REST call.
- */
 function isExistingUserError( error: unknown ): boolean {
 	return (
 		typeof error === 'object' &&
@@ -31,15 +23,8 @@ function isExistingUserError( error: unknown ): boolean {
 }
 
 /**
- * Create the non-admin role users and persist a signed-in browser state for each.
- *
- * Runs as a Playwright setup project that every browser project depends on, so
- * a spec can switch identity with
- * `test.use( { storageState: storageStatePath( 'editor' ) } )` without doing its
- * own login. The admin state is written earlier, by `global-setup.ts`.
- *
- * Idempotent: users left behind by a previous run are reused, and their storage
- * state is refreshed on every run so the cookies are never stale.
+ * Create the non-admin users and save a signed-in browser state for each. Users
+ * left by an earlier run are reused.
  */
 setup( 'create role users and store their authenticated state', async ( {
 	baseURL,
@@ -50,8 +35,6 @@ setup( 'create role users and store their authenticated state', async ( {
 	} );
 	await admin.setupRest();
 
-	// `search` keeps our three logins on the first page no matter how many
-	// users a spec has left behind.
 	const existingUsers: UserRecord[] = await admin.rest( {
 		path: '/wp/v2/users',
 		params: { per_page: 100, context: 'edit', search: 'aps_' },
@@ -70,8 +53,7 @@ setup( 'create role users and store their authenticated state', async ( {
 					roles: [ role ],
 				} );
 			} catch ( error ) {
-				// The user exists but the listing missed it — carry on and
-				// refresh its storage state below. Anything else is real.
+				// The listing missed an existing user.
 				if ( ! isExistingUserError( error ) ) {
 					throw error;
 				}
@@ -86,8 +68,7 @@ setup( 'create role users and store their authenticated state', async ( {
 
 		const storageState = await roleUtils.setupRest();
 
-		// A usable state has session cookies; anything else means the login
-		// silently failed and every spec using this role would be misleading.
+		// Without session cookies the login silently failed.
 		expect( storageState.cookies.length ).toBeGreaterThan( 0 );
 
 		await roleUtils.request.dispose();

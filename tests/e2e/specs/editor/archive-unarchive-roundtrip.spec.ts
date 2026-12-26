@@ -1,11 +1,6 @@
 /**
- * Pins the 0.3.12 round-trip contract: unarchiving restores what archiving
- * captured.
- *
- * `Archive\ArchiveMetaListener` snapshots the pre-archive status, comment status
- * and ping status into post meta; `Archive\UnarchiveOperation` reads that
- * snapshot back. A post therefore comes out of the archive in the state it went
- * in — not in a hardcoded default.
+ * Unarchiving restores the status and discussion settings held before
+ * archiving.
  */
 
 /**
@@ -145,17 +140,8 @@ test.describe( 'archive / unarchive round trip', () => {
 } );
 
 /**
- * `Plugin::hookables()` only registers `Archive\ArchiveMetaListener` when
- * `aps_enable_archive_meta` resolves truthy (default `true`). With a site
- * filtering it to `false`, archiving still transitions the status (and
- * still forces comment/ping closed — that is `ArchiveOperation`'s own
- * behaviour, independent of the listener), but no
- * `_aps_archive_meta_*` postmeta is ever written. `UnarchiveOperation::
- * resolve_restore_values()`'s legacy branch — the one pre-0.4.0 archived
- * content always hits, since that meta never existed before 0.4.0 — is
- * the only thing left to restore from, so unarchiving such a post must
- * fall back to `draft` / `closed` / `closed` regardless of what the post
- * held before it was archived.
+ * Without archive meta, as on posts archived before 0.4.0, unarchiving falls
+ * back to draft with discussion closed.
  */
 test.describe( 'archive / unarchive round trip: aps_enable_archive_meta disabled', () => {
 	const created: number[] = [];
@@ -185,9 +171,6 @@ test.describe( 'archive / unarchive round trip: aps_enable_archive_meta disabled
 		const archived = await archivePost( requestUtils, post.id );
 
 		expect( archived.post_status ).toBe( ARCHIVED_STATUS_SLUG );
-		// ArchiveOperation itself still forces discussion closed on
-		// archive — that part of the contract has no dependency on the
-		// meta listener.
 		expect( archived.comment_status ).toBe( 'closed' );
 		expect( archived.ping_status ).toBe( 'closed' );
 
@@ -199,11 +182,6 @@ test.describe( 'archive / unarchive round trip: aps_enable_archive_meta disabled
 	test( 'unarchiving a no-meta archived post falls back to the legacy draft/closed/closed restore', async ( {
 		requestUtils,
 	} ) => {
-		// Published with discussion open: if a (nonexistent) meta snapshot
-		// were somehow consulted, the post would come back 'publish' /
-		// 'open' / 'open'. Only the legacy fallback produces
-		// 'draft' / 'closed' / 'closed' here, so this is what actually
-		// tells the two restore paths apart.
 		const post = await seedPost( requestUtils, {
 			title: uniqueTitle( 'No meta unarchive' ),
 			status: 'publish',

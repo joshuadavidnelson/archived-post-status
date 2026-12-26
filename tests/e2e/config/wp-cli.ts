@@ -1,13 +1,6 @@
 /**
- * WP-CLI bridge for the specs that need genuine command-line semantics.
- *
- * Used sparingly. Seeding goes through the `aps-test/v1` REST fixture because a
- * WP-CLI round trip costs ~1.2s of Docker/Node startup; this helper exists for
- * the cases where the CLI *is* the thing under test — most importantly
- * anonymous archiving, where `get_current_user_id()` returns 0 and the archived
- * column has to fall back to its "system" attribution.
- *
- * Always targets the tests instance (:8889), never the dev site.
+ * WP-CLI bridge to the tests site, for specs where the CLI itself is under
+ * test. Seed over REST instead: each call here costs about a second.
  */
 
 /**
@@ -19,20 +12,12 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify( execFile );
 
-/**
- * Repo root — `wp-env` resolves `.wp-env.json` relative to the process cwd.
- */
+/** `wp-env` resolves `.wp-env.json` from the cwd. */
 const REPO_ROOT = path.join( __dirname, '..', '..', '..' );
 
-/**
- * Local `wp-env` binary. Invoked directly rather than through `npx` to skip
- * npx's package resolution on every call.
- */
+/** Called directly because `npx` is slower. */
 const WP_ENV_BIN = path.join( REPO_ROOT, 'node_modules', '.bin', 'wp-env' );
 
-/**
- * wp-env service running WP-CLI against the tests site.
- */
 export const CLI_CONTAINER = 'tests-cli';
 
 export interface WpCliResult {
@@ -41,14 +26,7 @@ export interface WpCliResult {
 	stderr: string;
 }
 
-/**
- * Run a `wp` command inside the tests container.
- *
- * Never throws on a non-zero exit: the exit code is part of what the CLI specs
- * assert, so it is returned rather than converted into a rejection.
- *
- * @param args `wp` arguments, already split (no shell quoting needed).
- */
+/** Run a `wp` command. A non-zero exit is returned, not thrown. */
 export async function wpCli( args: string[] ): Promise< WpCliResult > {
 	try {
 		const { stdout, stderr } = await execFileAsync(
@@ -73,12 +51,7 @@ export async function wpCli( args: string[] ): Promise< WpCliResult > {
 	}
 }
 
-/**
- * Run a command and fail loudly if it did not succeed.
- *
- * @param args `wp` arguments.
- * @return Trimmed stdout.
- */
+/** Run a `wp` command, throw if it fails, and return its trimmed stdout. */
 export async function wpCliOk( args: string[] ): Promise< string > {
 	const result = await wpCli( args );
 

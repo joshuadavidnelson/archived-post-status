@@ -3,33 +3,14 @@
  */
 import path from 'node:path';
 
-/**
- * Directory holding the authenticated browser storage state for each role.
- *
- * Written by `auth.setup.ts` (non-admin roles) and `global-setup.ts` (admin),
- * consumed by `playwright.config.ts` and by specs via
- * `test.use( { storageState: storageStatePath( 'editor' ) } )`.
- *
- * Git-ignored: the files hold live session cookies.
- */
+/** Signed-in browser state per role. Git-ignored: it holds live session cookies. */
 export const AUTH_DIR = path.join( __dirname, '..', '..', '..', 'playwright', '.auth' );
 
-/**
- * Roles the harness keeps a signed-in browser state for.
- *
- * `admin` already exists in a stock wp-env install; the rest are created by
- * `auth.setup.ts`.
- */
 export const ROLES = [ 'administrator', 'editor', 'author', 'subscriber' ] as const;
 
 export type Role = ( typeof ROLES )[ number ];
 
-/**
- * Non-admin users created by `auth.setup.ts`, keyed by role.
- *
- * Passwords are fixed so the state can be regenerated deterministically; this
- * is a throwaway local environment.
- */
+/** Non-admin users created by `auth.setup.ts`, for a throwaway local site. */
 export const ROLE_USERS: Record<
 	Exclude< Role, 'administrator' >,
 	{ username: string; email: string; password: string }
@@ -51,39 +32,17 @@ export const ROLE_USERS: Record<
 	},
 };
 
-/**
- * Absolute path to the stored authentication state for a role.
- *
- * @param role Role to resolve the storage state for.
- */
 export function storageStatePath( role: Role ): string {
 	return path.join( AUTH_DIR, `${ role }.json` );
 }
 
-/**
- * Storage state used by every project unless a spec opts into another role.
- */
 export const ADMIN_STORAGE_STATE = storageStatePath( 'administrator' );
 
-/**
- * Slug of the plugin under test, as `RequestUtils.activatePlugin()` keys it
- * (kebab-cased plugin name from `/wp/v2/plugins`).
- */
+/** As `RequestUtils.activatePlugin()` keys it. */
 export const PLUGIN_SLUG = 'archived-post-status';
 
-/**
- * Default slug of the archived post status.
- *
- * @see src/Status/PostStatusValue.php — `case Slug = 'archive'`, filterable via
- * `aps_post_status_slug`. Declared once here so the global setup sweep and the
- * specs cannot drift apart.
- */
+/** @see src/Status/PostStatusValue.php */
 export const ARCHIVED_STATUS_SLUG = 'archive';
 
-/**
- * Default label of the archived post status.
- *
- * @see src/Status/PostStatusValue.php — `case Label = 'Archived'`, filterable
- * via `aps_archived_label_string`.
- */
+/** @see src/Status/PostStatusValue.php */
 export const ARCHIVED_STATUS_LABEL = 'Archived';

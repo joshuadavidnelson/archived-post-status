@@ -10,47 +10,24 @@ import type { PlaywrightTestConfig } from '@playwright/test';
  */
 import { ADMIN_STORAGE_STATE } from './tests/e2e/config/roles';
 
-/**
- * Port of the wp-env *tests* instance (see `.wp-env.json`).
- *
- * wp-env 11 defaults `port`/`testsPort` to auto-select, so both are pinned in
- * `.wp-env.json` and the tests port is repeated here for the web server check.
- */
+/** Port of the wp-env tests site; keep in sync with `.wp-env.json`. */
 const TESTS_PORT = 8889;
 
-// `@wordpress/scripts`' shared Playwright config reads these at require time,
-// so they have to be set before it is loaded. Pointing `STORAGE_STATE_PATH` at
-// our admin state keeps the `requestUtils` worker fixture and the browser
-// projects on a single file.
+// Read by the shared `@wordpress/scripts` config when it loads.
 process.env.WP_ARTIFACTS_PATH ??= path.join( __dirname, 'artifacts' );
 process.env.STORAGE_STATE_PATH ??= ADMIN_STORAGE_STATE;
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires -- deliberately loaded after the env vars above.
 const baseConfig: PlaywrightTestConfig = require( '@wordpress/scripts/config/playwright.config.js' );
 
-/**
- * E2E configuration for the Archived Post Status plugin.
- *
- * Starts from the WordPress core defaults shipped by `@wordpress/scripts` and
- * overrides only what this plugin needs: our own test tree, our own global
- * setup, and the wp-env tests instance as the web server.
- */
 export default defineConfig( {
 	...baseConfig,
 
-	// `specs/` holds UI specs, `cli/` holds WP-CLI specs.
 	testDir: path.join( __dirname, 'tests', 'e2e' ),
 
-	// Resolved relative to this config file.
 	globalSetup: './tests/e2e/config/global-setup.ts',
 
-	// `@wordpress/scripts`' base config already sets this to 1, but only as an
-	// inherited default — this repo never pins it itself, so a future upstream
-	// config change could silently parallelise workers. The whole suite (CLI
-	// specs included) shares one wp-env site and assumes serial execution:
-	// `global-setup.ts` wipes all content once up front rather than per test,
-	// and specs seed/clean up against that single shared site. Pinned here so
-	// the assumption is enforced by this repo, not borrowed from upstream.
+	// Every spec shares one site, so they cannot run in parallel.
 	workers: 1,
 
 	use: {
@@ -71,15 +48,12 @@ export default defineConfig( {
 			name: 'chromium',
 			use: {
 				...devices[ 'Desktop Chrome' ],
-				// Specs run as administrator unless they opt into another
-				// role with `test.use( { storageState: storageStatePath( 'editor' ) } )`.
+				// Specs opt into another role with `test.use()`.
 				storageState: ADMIN_STORAGE_STATE,
 			},
 			testMatch: /.*\.spec\.ts$/,
 			dependencies: [ 'auth' ],
 		},
-		// Firefox and WebKit are deliberately deferred; chromium is the only
-		// browser the 0.4.0 suite targets.
 		{
 			name: 'auth',
 			testMatch: /auth\.setup\.ts$/,
