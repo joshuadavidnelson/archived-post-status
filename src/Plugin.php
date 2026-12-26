@@ -13,10 +13,7 @@ namespace ArchivedPostStatus;
 
 use ArchivedPostStatus\Admin;
 use ArchivedPostStatus\Archive\ArchiveMetaListener;
-use ArchivedPostStatus\CLI\ArchiveCommand;
-use ArchivedPostStatus\CLI\CommandRunner;
-use ArchivedPostStatus\CLI\Registrar;
-use ArchivedPostStatus\CLI\UnarchiveCommand;
+use ArchivedPostStatus\CLI;
 use ArchivedPostStatus\Frontend;
 use ArchivedPostStatus\Hooks\HookLoader;
 use ArchivedPostStatus\Settings;
@@ -112,11 +109,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			$hookables[] = new Registrar(
-				new CommandRunner(),
-				new ArchiveCommand(),
-				new UnarchiveCommand(),
-			);
+			$hookables[] = new CLI\Commands();
 		}
 
 		return $hookables;
