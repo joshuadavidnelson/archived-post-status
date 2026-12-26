@@ -24,8 +24,10 @@ One or more IDs of posts to archive.
 
 **`[--force]`**
 
-Only supported public post types with core non-trashed statuses can be archived. Use this
-flag to skip the current status check.
+Only posts whose status is in `aps_archivable_statuses` can be archived (by default
+`publish`, `future`, `draft`, `pending`, and `private`). Use this flag to skip that status
+check, for example to archive a trashed post. The post type must still be supported, and
+an already archived post is still refused.
 
 **`[--defer-term-counting]`**
 
@@ -112,9 +114,9 @@ Unarchiving  100% [=====================] 0:01 / 0:06
 
 ### Output above 20 posts
 
-Acting on more than 20 posts switches the output from one success line per post to a
-progress bar. Errors still print individually, so you will see which posts were skipped
-and why.
+Acting on more than 20 posts switches the output from one line per post to a progress
+bar. Per-post results are not printed in that mode, including the reasons posts were
+skipped, but the command still exits non-zero if any post failed.
 
 ### Permissions
 
@@ -132,7 +134,7 @@ Success: Archived post 42.
 
 # As a user who does not.
 $ wp --user=editor1 post archive 42
-Error: User does not have capability to archive post 42.
+Warning: User does not have capability to archive post 42.
 ```
 {% endcode %}
 
@@ -145,13 +147,15 @@ See [Hooks, Filters, and Actions](hooks-filters-and-actions.md) for
 
 ### Posts that get skipped
 
-A post is skipped, with an explanatory error, when:
+A post is skipped, with an explanatory warning, when:
 
 * Its post type is not supported. See [Custom Post Type Support](custom-post-type-support.md).
+* It is already archived (`wp post archive`), or it is not archived (`wp post unarchive`).
 * Its current status is not one that can be archived, unless you pass `--force`.
 * Someone has it locked for editing. This is stricter than core's `wp post update`, which
   does not check locks at all. It matches how the plugin's bulk actions behave in the
   admin.
 * The `--user` you passed does not have the capability for it.
 
-Skipping one post does not stop the rest of the run.
+Skipping one post does not stop the rest of the run. The command exits non-zero if any
+post was skipped.

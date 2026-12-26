@@ -16,8 +16,8 @@ you.
 
 ### Before you update
 
-* **PHP 8.1 or newer is now required.** WordPress checks this at install time and will
-  not let you update on an older version.
+* **PHP 8.2 and WordPress 6.1 or newer are now required.** WordPress checks both at install
+  time and will not let you update on an older version.
 * **Back up your database** if your site filters `aps_post_status_slug`. See the last
   section on this page. If you have never used that filter, there is nothing to do.
 
@@ -38,19 +38,23 @@ Posts screen to find them.
 
 **Archived posts are genuinely read-only.** 0.3.x hid the edit links with JavaScript,
 which meant anyone who knew the URL could still edit the post. 0.4.0 blocks editing on
-the server. To edit an archived post, unarchive it first.
+the server. To edit an archived post, unarchive it first. If your site returns `false`
+from the `aps_is_read_only` filter, archived posts stay editable and keep their Edit and
+Quick Edit links.
 
 **Only public post types can be archived.** 0.3.x allowed the Archived status on any post
 type that was not explicitly excluded, including non-public ones. If you were archiving a
 non-public post type, add it back with the `aps_supported_post_types` filter. See
-[Custom Post Type Support](../extending-the-plugin/custom-post-type-support.md).
+[Custom Post Type Support](../extending-the-plugin/custom-post-type-support.md). Posts of
+such a type that are already archived stay editable, and you can unarchive them from the
+posts list.
 
 **Unarchiving now restores comments and pings.** Archiving closes both, and unarchiving
 puts them back the way they were.
 
 ### What changes for developers
 
-**Eleven global functions were removed.** Calling any of them now causes a fatal error.
+**Ten global functions were removed.** Calling any of them now causes a fatal error.
 The full list, with replacements where one exists, is in the
 [changelog](https://github.com/joshuadavidnelson/archived-post-status/blob/stable/changelog.md).
 
@@ -71,7 +75,10 @@ Use the documented filters instead. See
 `! aps_is_supported_post_type( $post_type )`. The old function still works and emits a
 standard deprecation notice.
 
-**Four `aps_status_arg_*` filters changed their default value.** If your site depends on
+**`aps_post_status_slug()` is deprecated.** Use
+`apply_filters( 'aps_post_status_slug', 'archive' )`. The old function still works too.
+
+**Five `aps_status_arg_*` filters changed their default value.** If your site depends on
 the old defaults, set them explicitly. The filters are documented with their version
 history in the
 [hooks reference](../extending-the-plugin/hooks-filters-and-actions.md).

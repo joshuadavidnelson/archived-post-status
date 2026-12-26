@@ -12,7 +12,7 @@ The Draft status is a "pre-published" status that is reserved for content that i
 
 The Private status is a special kind of published status. It means the content is published, but only certain logged-in users can view it.
 
-The Archived post status, on the other hand, is meant to be a "post-published" status. Once a post has been set to Archived it can no longer be edited. It stays viewable to users with the right capability, and to the post's own author. See [Viewing Archived Content](viewing-archived-content.md).
+The Archived post status, on the other hand, is meant to be a "post-published" status. By default, once a post has been set to Archived it can no longer be edited. It stays viewable to users with the right capability, and to the post's own author. See [Viewing Archived Content](viewing-archived-content.md).
 
 Of course, you can always change the status back to Draft or Publish if you want to be able to edit its content again.
 
@@ -104,13 +104,15 @@ If you would rather keep archived content editable in place, across the whole si
 add_filter( 'aps_is_read_only', '__return_false' );
 ```
 
+With read-only off, archived posts keep their Edit and Quick Edit links and open in the editor like any other post. A filter added this way has the final say over the plugin's own stored setting.
+
 </details>
 
 <details>
 
 <summary>How to modify or disable the "Archived" label added to the post title</summary>
 
-This plugin automatically adds `Archived:` to the title of archived content. (Note that archived content is only viewable to logged in users with the [`read_private_posts`](http://codex.wordpress.org/Roles_and_Capabilities#read_private_posts) capability).
+This plugin automatically adds `Archived:` to the title of archived content. (Note that archived content is only viewable to logged in users with the [`read_private_posts`](http://codex.wordpress.org/Roles_and_Capabilities#read_private_posts) capability, plus each post's own author).
 
 You can modify the label text, the separator, whether it appears before or after the title, or disable it entirely.
 

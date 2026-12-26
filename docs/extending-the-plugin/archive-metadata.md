@@ -64,7 +64,7 @@ previous post status.
 Content archived by version 0.3.x has none of this metadata, because 0.3.x never wrote
 it. Those posts still work, but:
 
-* Unarchiving one falls back to `draft` status.
+* Unarchiving one falls back to `draft` status, with comments and pings closed.
 * The Archived admin column shows a plain "Archived" with no name or date.
 
 Nothing needs migrating. New archives record metadata from then on.
@@ -79,9 +79,15 @@ add_filter( 'aps_enable_archive_meta', '__return_false' );
 ```
 {% endcode %}
 
-With it off, no meta rows are written or deleted, the Archived admin column has nothing
-to show, and unarchiving always falls back to `draft`. Existing metadata stays in the
-database untouched.
+With it off, archiving records no metadata, the Archived admin column and its sort are
+removed, and a post with no recorded metadata unarchives to `draft`. Metadata that already
+exists is still read: unarchiving a post restores from it and leaves the rows in place, and
+a post moved out of `archive` some other way, such as core's Bulk Edit, gets its comment and
+ping status back from it and the rows are deleted.
+
+The plugin reads this filter when it loads, on `plugins_loaded`. Any active plugin that adds
+the callback at file scope is in time. A theme's `functions.php`, or a callback added inside
+`plugins_loaded` at priority 10 or later, is too late.
 
 ### Uninstalling
 
