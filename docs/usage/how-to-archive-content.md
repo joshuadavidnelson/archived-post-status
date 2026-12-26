@@ -10,11 +10,11 @@ From this screen a user can modify each entry with Row Actions, in the Post Edit
 
 <figure><img src="../.gitbook/assets/edit-post screens.png" alt=""><figcaption><p>Example: Edit Posts admin screen</p></figcaption></figure>
 
-Archived Post Status provides options in the posts screen for core content types `post` and `page`, as well as all `public` custom post types. See [Extending the Plugin](/broken/pages/RqoQ8ehVqU9OQFdcXKkN) for how to modify this behavior.
+Archived Post Status provides options in the posts screen for core content types `post` and `page`, as well as all `public` custom post types. See [Extending the Plugin](../extending-the-plugin/custom-post-type-support.md) for how to modify this behavior.
 
 #### Archive via Inline Action
 
-When a user mouses over or focuses on an entry in the table, a list of links displays "inline" actions. Published entries will have an link to "Archive" the content.
+When a user mouses over or focuses on an entry in the table, a list of links displays "inline" actions. Entries in an archivable status will have a link to "Archive" the content. By default that means Published, Scheduled, Draft, Pending, and Private posts.
 
 1. From the Edit Screen, hover over the post's row
 2. Click on the "Archive" link
@@ -23,18 +23,24 @@ When a user mouses over or focuses on an entry in the table, a list of links dis
 
 If the user has the permissions to view archived content, the "View" link will also appear in the inline actions.
 
-By default archived content is only viewable for users with the `read_private_posts` capability (Typically Editor roles and higher)
+By default archived content is only viewable for users with the `read_private_posts` capability (Typically Editor roles and higher), plus each post's own author
+
+After archiving, the notice at the top of the screen includes an **Undo** link. Clicking it puts the post straight back to the status it had before, without needing to find it in the Archived filter.
 
 #### Bulk Archive
 
-To Bulk Edit published content:
+To archive content in bulk:
 
 1. Navigate to edit screen.
-2. Select the published entries to be archived.
+2. Select the entries to be archived.
 3. From the "Bulk actions" dropdown, select "Archive."
 4. Click "Apply"
 
 <figure><img src="../.gitbook/assets/bulk-archive.gif" alt=""><figcaption><p>Bulk archive content from edit screen</p></figcaption></figure>
+
+The Undo link appears after a bulk archive too, and restores every post in the batch.
+
+If some of the selected posts cannot be archived, they are skipped and the rest still go through. A follow-up notice says how many were skipped and why: someone else is editing the post, you do not have permission for it, it no longer exists, or its status is not one that can be archived.
 
 #### Note on Quick Edit
 
@@ -48,6 +54,7 @@ In version 0.4.0 this functionality was replaced with the inline and bulk action
 
 1. From the block editor, navigate to the Post Settings tab.
 2. Click the "Archive" button in the Summary panel.
+3. Confirm the action in the dialog that appears.
 
 <figure><img src="../.gitbook/assets/screenshot-3.png" alt=""><figcaption><p>In the block editor, the archive button appears in the post settings bar, below the "Author" select field and above the "trash" button</p></figcaption></figure>
 
@@ -68,7 +75,7 @@ Content can be archived in a plugin or theme using the `aps_archive_post` functi
 
 {% code overflow="wrap" %}
 ```php
-aps_archive_post( int $post_id ): WP_Post|false
+aps_archive_post( int $post_id = 0 ): WP_Post|bool
 ```
 {% endcode %}
 
@@ -80,7 +87,7 @@ Post ID. Default is the ID of the global `$post`&#x20;
 
 **Return**
 
-`WP_Post | false` Post data on success, false on failure.
+`WP_Post` on success and `false` on failure. If a site short-circuits the action with the `aps_pre_archive_post` filter, that filter's value is returned as-is, which is why the return type is `bool` rather than just `false`.
 
 **Example**
 
@@ -92,6 +99,19 @@ if ( function_exists( 'aps_archive_post' ) ) {
 ```
 {% endcode %}
 
+{% hint style="warning" %}
+`aps_archive_post()` runs no capability check and does not check whether the post type is supported. It is the mechanism, not the gate, which is what lets it work from cron and WP-CLI where there is no logged-in user. WordPress core takes the same approach with `wp_trash_post()`.
+
+If you are calling it in response to something a user did, check first:
+
+```php
+if ( aps_current_user_can_archive( $post_id )
+    && aps_is_supported_post_type( get_post_type( $post_id ) ) ) {
+    aps_archive_post( $post_id );
+}
+```
+{% endhint %}
+
 ### With WP CLI
 
 {% hint style="warning" %}
@@ -102,34 +122,8 @@ As of version 0.4.0, CLI commands similar to `wp post delete` ([source](https://
 
 {% code overflow="wrap" %}
 ```bash
-wp post archive
-```
-{% endcode %}
-
-#### **Options**
-
-**\<id>...**
-
-**One or more IDs of posts to archive**
-
-**\[--force]**
-
-Only supported public post types with core non-trashed statuses can be archived. Use this flag to skip current status check.&#x20;
-
-**\[--defer-term-counting]**
-
-Recalculate term count in batch, for a performance boost.
-
-**Examples**
-
-{% code overflow="wrap" %}
-```bash
 # Archive a post
 $ wp post archive 123
-Success: Archived post 123.
-
-# Archive a post without checking the current status
-$ wp post archive 123 --force
 Success: Archived post 123.
 
 # Archive multiple posts
@@ -140,12 +134,19 @@ Success: Archived post 789.
 ```
 {% endcode %}
 
-**Note:** Archiving more than 20 posts with the CLI command will output a progress bar instead of a success message.
+See [WP-CLI Commands](../extending-the-plugin/wp-cli.md) for the full options list, capability behavior, and more examples.
 
-{% code overflow="wrap" %}
-```sh
-# Archive all pages
-$ wp post archive $(wp-env run cli wp post list --post_type='page' --format=ids)
-Archiving  100% ===================== 0:01 / 0:06
-```
-{% endcode %}
+### What happens if an archived post is trashed
+
+You can trash an archived post like any other. The plugin holds onto its archive
+metadata while it sits in the trash, so nothing is lost.
+
+Restoring it is where things differ. WordPress core's own "Restore" link puts the post
+back as a **Draft**, not as Archived. That is core's behavior for any restored post since
+WordPress 5.6, not something this plugin sets. If you want a post back in its
+pre-archive status, unarchive it rather than trashing and restoring it.
+
+The same care applies to any other way of moving a post out of the Archived status, such
+as the status dropdown in Bulk Edit. The plugin still restores the post's original
+comment and ping settings and clears its archive metadata, but the status you pick is
+the status you get.

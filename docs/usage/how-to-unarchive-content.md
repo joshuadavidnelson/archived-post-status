@@ -3,22 +3,22 @@
 See below for the ways you can remove content from the archive with the "unarchive" action.
 
 {% hint style="info" %}
-The default behavior of any unarchive action is to restore the post to it's previous status.&#x20;
+The default behavior of any unarchive action is to restore the post to its previous status, along with the comment and ping settings it had before archiving.&#x20;
 
-Previous statuses were added in version 0.4.0, if the content was archived prior to that version of the plugin then the previous status is not set and the content will be unarchived into `draft`status.
+Previous statuses were added in version 0.4.0. If the content was archived before that version, the previous status was never recorded and the content unarchives into `draft` status.
 
-You can be change the this behavior with the `aps_unarchive_post_status` filter.
+You can change this behavior with the `aps_unarchive_post_status` filter. See [Archive Metadata](../extending-the-plugin/archive-metadata.md) for what gets stored and restored.
 {% endhint %}
 
 ### From the Posts screen
 
 The [Posts screen](https://wordpress.org/documentation/article/posts-screen/) displays content in a table format, with each post as a row in the table.&#x20;
 
-From this screen a user can modify each entry with Row Actions, the "Quick Edit" interface, or with Bulk Actions. See more about these actions [here](https://wordpress.com/support/edit-pages-screen/).
+From this screen a user can modify each entry with Row Actions or with Bulk Actions. See more about these actions [here](https://wordpress.com/support/edit-pages-screen/).
 
 <figure><img src="../.gitbook/assets/edit-post screens.png" alt=""><figcaption><p>Example: Edit Posts admin screen</p></figcaption></figure>
 
-Archived Post Status provides options in the posts screen for core content types `post` and `page`, as well as all `public` custom post types. See [Extending the Plugin](/broken/pages/RqoQ8ehVqU9OQFdcXKkN) for how to modify this behavior.
+Archived Post Status provides options in the posts screen for core content types `post` and `page`, as well as all `public` custom post types. See [Extending the Plugin](../extending-the-plugin/custom-post-type-support.md) for how to modify this behavior.
 
 #### Unarchive with Inline Action
 
@@ -41,6 +41,8 @@ To unarchive content in bulk:
 
 <figure><img src="../.gitbook/assets/bulk-unarchive.gif" alt=""><figcaption><p>Unarchive content in bulk</p></figcaption></figure>
 
+If some of the selected posts cannot be unarchived, they are skipped and the rest still go through. A follow-up notice says how many were skipped and why: someone else is editing the post, you do not have permission for it, it no longer exists, or it is not actually archived.
+
 #### Note on Quick Edit
 
 Prior to version 0.4.0 this plugin supported changing the post status in the "Quick Edit" via the status dropdown.&#x20;
@@ -57,7 +59,7 @@ Content can be removed from the archive, "unarchived," in a plugin or theme usin
 
 {% code overflow="wrap" %}
 ```php
-aps_unarchive_post( int $post_id ): WP_Post|false
+aps_unarchive_post( int $post_id = 0 ): WP_Post|bool
 ```
 {% endcode %}
 
@@ -71,7 +73,7 @@ Post ID. Default is the ID of the global `$post`&#x20;
 
 **Return**
 
-`WP_Post | false` Post data on success, false on failure.
+`WP_Post` on success and `false` on failure. If a site short-circuits the action with the `aps_pre_unarchive_post` filter, that filter's value is returned as-is, which is why the return type is `bool` rather than just `false`.
 
 **Example**
 
@@ -83,35 +85,25 @@ if ( function_exists( 'aps_unarchive_post' ) ) {
 ```
 {% endcode %}
 
+{% hint style="warning" %}
+`aps_unarchive_post()` runs no capability check and does not check whether the post type is supported, for the same reason `aps_archive_post()` does not. It needs to work from cron and WP-CLI where there is no logged-in user.
+
+If you are calling it in response to something a user did, check first:
+
+```php
+if ( aps_current_user_can_unarchive( $post_id ) ) {
+    aps_unarchive_post( $post_id );
+}
+```
+{% endhint %}
+
 ### With WP CLI
 
 {% hint style="warning" %}
 Be sure the plugin is active before attempting to use the commands: Activate the plugin with this command: `wp plugin activate archived-post-status`
 {% endhint %}
 
-As of version 0.4.0, CLI commands similar to `wp post delete` ([source](https://developer.wordpress.org/cli/commands/post/delete/)) are available to archive content.&#x20;
-
-{% code overflow="wrap" %}
-```bash
-wp post unarchive
-```
-{% endcode %}
-
-#### **Options**
-
-**\<id>...**
-
-**One or more IDs of posts to archive**
-
-**\[--status]**
-
-Override the new status of the post(s).
-
-**\[--defer-term-counting]**
-
-Recalculate term count in batch, for a performance boost.
-
-**Examples**
+As of version 0.4.0, CLI commands similar to `wp post delete` ([source](https://developer.wordpress.org/cli/commands/post/delete/)) are available to unarchive content.&#x20;
 
 {% code overflow="wrap" %}
 ```sh
@@ -119,7 +111,7 @@ Recalculate term count in batch, for a performance boost.
 $ wp post unarchive 123
 Success: Unarchived post 123.
 
-# Unarchive a post and set a new status
+# Unarchive a post and set a specific status
 $ wp post unarchive 123 --status=draft
 Success: Unarchived post 123.
 
@@ -128,23 +120,10 @@ $ wp post unarchive 123 456 789
 Success: Unarchived post 123.
 Success: Unarchived post 456.
 Success: Unarchived post 789.
-
-# Unarchive all pages
-$ wp post unarchive $(wp post list --post_type='page' --format=ids)
-Success: Unarchived post 1234.
-Success: Unarchived post 1567.
 ```
 {% endcode %}
 
-**Note:** Unarchiving more than 20 posts with the CLI command will output a progress bar instead of a success message:
-
-{% code overflow="wrap" %}
-```sh
-# Unarchive all archived content
-$ wp post unarchive $(wp-env run cli wp post list --post_status=archive --format=ids)
-Unarchiving  100% [=====================] 0:01 / 0:06
-```
-{% endcode %}
+See [WP-CLI Commands](../extending-the-plugin/wp-cli.md) for the full options list, capability behavior, and more examples.
 
 ### Unarchiving content without the plugin
 

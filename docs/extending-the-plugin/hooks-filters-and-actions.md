@@ -1,10 +1,47 @@
 # Hooks, Filters, and Actions
 
-This document outlins all the plugin filters and actions.&#x20;
+This document outlines all the plugin filters and actions.&#x20;
 
-Use these to modify the plugin behavior and customize it's functionality.&#x20;
+Use these to modify the plugin behavior and customize its functionality.&#x20;
+
+{% hint style="info" %}
+**Filters are the only way to change plugin behavior.** As of 0.4.0 the plugin
+registers its hooks on internal objects that your code cannot reach, so calls like
+`remove_action( 'save_post', 'aps_save_post' )` or
+`remove_filter( 'the_title', 'aps_the_title' )` no longer do anything. They fail
+silently rather than throwing an error.
+
+Use the filters below instead. To opt a post type out of the plugin entirely, drop it
+from [Custom Post Type Support](custom-post-type-support.md).
+{% endhint %}
 
 ### Filters
+
+#### **`aps_post_status_slug`**
+
+Filters the slug the archived post status is registered and stored under.
+In 0.3.x this only applied when the status was registered, while the plugin
+still saved the literal `archive` to the database. As of 0.4.0 the filter is
+honored at every internal comparison and write, so a custom slug behaves
+consistently everywhere.
+
+**Warning:** changing this on a site with existing archived content
+orphans those posts under the old slug. Migrate the stored rows once when
+adopting a custom slug (see the 0.4.0 upgrade notes in the changelog).
+
+**Since:** 0.4.0 (applied everywhere; 0.3.x applied it at registration only)
+
+**Parameters:**
+
+* `string $slug` - The post status slug (default: "archive")
+
+**Returns:** `string`
+
+**Example:**
+
+```php
+add_filter( 'aps_post_status_slug', fn() => 'your-custom-slug' );
+```
 
 #### **`aps_archived_label_string`**
 
@@ -133,13 +170,18 @@ add_filter( 'aps_supported_post_types', function( $post_types ) {
 
 ### **Status Argument Filters**
 
-These filters control the behavior of the archived post status registration:
+These filters control the behavior of the archived post status registration.
+
+{% hint style="warning" %}
+Most of these filters existed before 0.4.0, but four of them changed their default
+value in 0.4.0. If your site relies on the old defaults, set them explicitly.
+{% endhint %}
 
 #### **`aps_status_arg_public`**
 
 Controls whether archived posts are public.
 
-**Since:** 0.4.0
+**Since:** 0.1.0. The default changed in 0.3.0, and again in 0.4.0 to add the `!is_admin()` check.
 
 **Parameters:**
 
@@ -151,7 +193,7 @@ Controls whether archived posts are public.
 
 Controls whether archived posts are private.
 
-**Since:** 0.4.0
+**Since:** 0.3.0. The default changed in 0.4.0 from `true` to `!is_admin()`.
 
 **Parameters:**
 
@@ -173,13 +215,16 @@ Controls whether archived posts are protected.
 
 #### **`aps_status_arg_exclude_from_search`**
 
-Controls whether archived posts are excluded from search.
+Controls whether the archived status is excluded from `post_status => 'any'` queries.
 
-**Since:** 0.4.0
+This does not control the Posts screen search box or front-end search. Those take a
+different path in `WP_Query` and never read this argument.
+
+**Since:** 0.3.0. The default changed in 0.4.0 to add the `is_admin()` check.
 
 **Parameters:**
 
-* `bool $exclude` - True to exclude from search (default: `!(is_admin() && aps_current_user_can_view())`)
+* `bool $exclude` - True to exclude from `'any'` queries (default: `!(is_admin() && aps_current_user_can_view())`)
 
 **Returns:** `bool`
 
@@ -187,7 +232,7 @@ Controls whether archived posts are excluded from search.
 
 Controls whether archived posts appear in the admin "All" list.
 
-**Since:** 0.4.0
+**Since:** 0.3.0. The default changed in 0.4.0 from `aps_current_user_can_view()` to `false`, so archived posts no longer appear in the "All" list for anyone.
 
 **Parameters:**
 
@@ -199,7 +244,7 @@ Controls whether archived posts appear in the admin "All" list.
 
 Controls whether archived posts appear in the admin status list.
 
-**Since:** 0.4.0
+**Since:** 0.3.0
 
 **Parameters:**
 
@@ -207,33 +252,23 @@ Controls whether archived posts appear in the admin status list.
 
 **Returns:** `bool`
 
-#### **`aps_status_arg_dashicon`**
-
-Filters the [dashicon](https://developer.wordpress.org/resource/dashicons/) used for archived posts in the admin.
-
-**Since:** 0.4.0
-
-**Parameters:**
-
-* `string $icon` - The dashicon name (default: "dashicons-archive")
-
-**Returns:** `string`
-
-**Example:**
-
-```php
-add_filter( 'aps_status_arg_dashicon', function( $icon ) {
-    return 'dashicons-admin-generic';
-} );
-```
-
 ### **Capability Filters**
+
+Archive and unarchive checks are **ownership-aware**. With a post ID in context, the
+default capability is the post type's `edit_posts` capability when the current user is
+the post's author, and its `edit_others_posts` capability otherwise. So authors can
+archive and unarchive their own content, while acting on someone else's content
+requires `edit_others_posts`.
+
+Whatever a filter returns replaces the default outright.
 
 #### **`aps_default_read_capability`**
 
-Filters the capability required to view archived content.
+Filters the capability required to view archived content. Independent of
+this filter, a post's own author can always view their own archived
+content if they hold the post type's `edit_posts` capability.
 
-**Since:** 0.3.0
+**Since:** 0.3.0. The `$post_id` parameter was added in 0.4.0. Callbacks registered with one argument still work.
 
 **Parameters:**
 
@@ -258,12 +293,12 @@ Filters the capability required to archive content.
 
 **Parameters:**
 
-* `string $capability` - The capability name (default: "edit\_others\_posts")
+* `string $capability` - The capability name (default: the post type's "edit\_posts" for the post's own author, "edit\_others\_posts" otherwise)
 * `int $post_id` - The post ID
 
 **Returns:** `string`
 
-#### **`aps_user_unarchive_capability`**
+#### **`aps_default_unarchive_capability`**
 
 Filters the capability required to unarchive content.
 
@@ -271,7 +306,21 @@ Filters the capability required to unarchive content.
 
 **Parameters:**
 
-* `string $capability` - The capability name (default: "edit\_others\_posts")
+* `string $capability` - The capability name (default: the post type's "edit\_posts" for the post's own author, "edit\_others\_posts" otherwise)
+* `int $post_id` - The post ID
+
+**Returns:** `string`
+
+#### **`aps_default_edit_capability`**
+
+Filters the capability consulted by `aps_current_user_can_edit()`. This decides
+things like whether an admin notice includes an edit link.
+
+**Since:** 0.4.0
+
+**Parameters:**
+
+* `string $capability` - The capability name (default: "edit\_post")
 * `int $post_id` - The post ID
 
 **Returns:** `string`
@@ -291,6 +340,8 @@ Filters the URL for archiving a post.
 * `string $context` - The link context (default: 'display')
 
 **Returns:** `string`
+
+The matching function, `aps_get_archive_post_link( $post = 0, $context = 'display', $action = 'archive' )`, also takes a third argument so it can build either link. Pass `'unarchive'` to get the unarchive URL, though `aps_get_unarchive_post_link()` is clearer. Any other value falls back to `'archive'`. See [PHP Functions](functions.md).
 
 #### **`aps_get_unarchive_post_link`**
 
@@ -348,6 +399,45 @@ Filters whether a post unarchiving should take place.
 * `string $previous_status` - The post's previous status
 
 **Returns:** `bool|null` - Return non-null to short-circuit the unarchiving process
+
+#### **`aps_archive_post_comment_status`**
+
+Filters the comment status a post is given when it is archived. Archiving closes
+comments by default, so return `'open'` to leave them open.
+
+**Since:** 0.4.0
+
+**Parameters:**
+
+* `string $comment_status` - The comment status (default: `'closed'`)
+* `int $post_id` - The post ID
+* `string $previous_status` - The post's status before archiving
+
+**Returns:** `string`
+
+**Example:**
+
+```php
+// Keep comments open on archived posts
+add_filter( 'aps_archive_post_comment_status', function( $comment_status ) {
+    return 'open';
+} );
+```
+
+#### **`aps_archive_post_ping_status`**
+
+Filters the ping status a post is given when it is archived. Archiving closes pings by
+default.
+
+**Since:** 0.4.0
+
+**Parameters:**
+
+* `string $ping_status` - The ping status (default: `'closed'`)
+* `int $post_id` - The post ID
+* `string $previous_status` - The post's status before archiving
+
+**Returns:** `string`
 
 #### **`aps_unarchive_post_status`**
 
@@ -417,34 +507,60 @@ Filters whether archived content is read-only.
 
 ### **Feature Toggle Filters**
 
-Each feature class in the plugin can be toggled using a dynamic filter:
+#### **`aps_enable_archive_meta`**
 
-#### **`aps_{feature_name}`**
-
-Toggles individual plugin features on or off.
+Toggles the archive metadata: the previous status, archive date, archiving user, and
+prior comment and ping status recorded when a post is archived. Turning this off also
+removes the admin column that displays it, and means unarchiving can no longer restore
+a post to its original status. See [Archive Metadata](archive-metadata.md).
 
 **Since:** 0.4.0
 
 **Parameters:**
 
-* `bool $active` - True if feature is active (default: `true`)
+* `bool $enabled` - True if archive metadata is recorded (default: `true`)
 
 **Returns:** `bool`
-
-**Available Features:**
-
-* `aps_admin_notices` - Admin notices feature
-* `aps_archived_title` - Title modification feature
-* `aps_bulk_edit` - Bulk edit functionality
-* `aps_post_editor` - Post editor enhancements
-* `aps_row_actions` - Post list row actions
-* `aps_save_post` - Save post functionality
 
 **Example:**
 
 ```php
-// Disable the archived title feature
-add_filter( 'aps_archived_title', '__return_false' );
+// Disable archive metadata entirely
+add_filter( 'aps_enable_archive_meta', '__return_false' );
+```
+
+#### **`aps_is_classic_editor`**
+
+Filters how the plugin decides which editor is running, which in turn decides whether
+to load the classic editor metabox link or the block editor panel button. Use it if
+your site disables the block editor in a way the plugin does not detect on its own.
+
+**Since:** 0.4.0
+
+**Parameters:**
+
+* `bool $is_classic` - True when the classic editor is rendering
+
+**Returns:** `bool`
+
+#### **`aps_enable_notices`**
+
+Toggles the admin notices shown after an archive or unarchive action. Returning `false`
+suppresses all of them, both the success notices and the ones explaining why a post was
+skipped.
+
+**Since:** 0.4.0
+
+**Parameters:**
+
+* `bool $enabled` - True to render the notices (default: `true`)
+
+**Returns:** `bool`
+
+**Example:**
+
+```php
+add_filter( 'aps_enable_notices', '__return_false' );
 ```
 
 ### Actions
@@ -515,6 +631,19 @@ Fires after a post is archived.
 
 * `int $post_id` - The post ID
 * `string $previous_status` - The post's status before archiving
+* `WP_Post $post` - The post object as it was **before** archiving
+
+The third argument is a snapshot taken before the status changed, so read
+`comment_status` and `ping_status` from it rather than fetching the post again inside
+your callback. A fresh fetch returns the post in its archived state.
+
+**Example:**
+
+```php
+add_action( 'aps_archived_post', function( $post_id, $previous_status, $post ) {
+    error_log( "Post {$post_id} archived from {$previous_status}" );
+}, 10, 3 );
+```
 
 #### **`aps_unarchive_post`**
 
@@ -537,6 +666,17 @@ Fires after a post is unarchived.
 
 * `int $post_id` - The post ID
 * `string $previous_status` - The post's status before unarchiving
+* `WP_Post $post` - The post object in its archived form, captured before unarchiving
+
+As with `aps_archived_post`, the third argument is a snapshot taken before the change.
+
+**Example:**
+
+```php
+add_action( 'aps_unarchived_post', function( $post_id, $previous_status, $post ) {
+    error_log( "Post {$post_id} restored to {$previous_status}" );
+}, 10, 3 );
+```
 
 ### Usage Examples
 

@@ -12,7 +12,7 @@ The Draft status is a "pre-published" status that is reserved for content that i
 
 The Private status is a special kind of published status. It means the content is published, but only certain logged-in users can view it.
 
-The Archived post status, on the other hand, is meant to be a "post-published" status. Once a post has been set to Archived it can no longer be edited or viewed.
+The Archived post status, on the other hand, is meant to be a "post-published" status. Once a post has been set to Archived it can no longer be edited. It stays viewable to users with the right capability, and to the post's own author. See [Viewing Archived Content](viewing-archived-content.md).
 
 Of course, you can always change the status back to Draft or Publish if you want to be able to edit its content again.
 
@@ -36,7 +36,7 @@ This is what makes the Archived post status handy. You can unpublish content wit
 
 This plugin does not (yet) have a settings page. However, there are numerous hooks available in the plugin so you can customize default behaviors.&#x20;
 
-Many of those hooks are listed below in this FAQ and through the documentation, see the [Extending The Plugin](/broken/pages/RqoQ8ehVqU9OQFdcXKkN) section.
+Many of those hooks are listed below in this FAQ and through the documentation, see the [Extending The Plugin](../extending-the-plugin/hooks-filters-and-actions.md) section.
 
 </details>
 
@@ -46,7 +46,7 @@ Many of those hooks are listed below in this FAQ and through the documentation, 
 
 This is most likely because you are viewing your site while being logged in as an Editor or Administrator.
 
-By default, any user with the [`read_private_posts`](http://codex.wordpress.org/Roles_and_Capabilities#read_private_posts) capability will see Archived posts appear on the front-end of your site.
+By default, any user with the [`read_private_posts`](http://codex.wordpress.org/Roles_and_Capabilities#read_private_posts) capability, plus each post's own author, will see Archived posts appear on the front-end of your site.
 
 You can change the default read capability by adding this hook to your theme's `functions.php` file or as an [MU plugin](http://codex.wordpress.org/Must_Use_Plugins):
 
@@ -96,9 +96,9 @@ This will change the name used in the admin and on the post title label (see bel
 
 <summary>How can I edit archived content?</summary>
 
-By default archived content is _not_ editable. However, you can change this with a filter
+The simplest way is to [unarchive the post](how-to-unarchive-content.md). It becomes editable again right away.
 
-Add this hook to your theme's `functions.php` file or as an [MU plugin](http://codex.wordpress.org/Must_Use_Plugins):
+If you would rather keep archived content editable in place, across the whole site, add this hook to your theme's `functions.php` file or as an [MU plugin](http://codex.wordpress.org/Must_Use_Plugins):
 
 ```php
 add_filter( 'aps_is_read_only', '__return_false' );
