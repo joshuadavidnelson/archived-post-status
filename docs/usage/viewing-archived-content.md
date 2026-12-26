@@ -8,13 +8,14 @@ Logged in users without that capability, or users that are not logged in (public
 
 The same rule applies to the REST API. A request for an archived post is denied to anyone who cannot view it on the front end.
 
-**A future release is planned** to provide more control over this behavior (aiming for v0.5.0). For now, below are examples of how to change the plugin's default behavior.
+**A future release is planned** to provide more control over this behavior. For now, below are examples of how to change the plugin's default behavior.
 
 ### Seeing who archived a post, and when
 
 When you filter the Posts screen to "Archived," the Date column is replaced by a sortable
 **Archived** column showing who archived each post and when. Click the column header to
-sort by archive date.
+sort by archive date. Turning off archive metadata with `aps_enable_archive_meta` removes
+the column. See [Archive Metadata](../extending-the-plugin/archive-metadata.md).
 
 Three cases show something other than a name:
 

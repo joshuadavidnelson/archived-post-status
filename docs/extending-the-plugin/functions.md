@@ -10,10 +10,14 @@ before calling it, in case the plugin is ever deactivated.
 
 ### Archiving and unarchiving
 
-#### `aps_archive_post( int $post_id = 0 ): WP_Post|bool`
+#### `aps_archive_post( int $post_id = 0, bool $force = false ): WP_Post|bool`
 
 Archive a post. Modeled on core's `wp_trash_post()`. Returns the post object on success
 and `false` on failure. Defaults to the global `$post`.
+
+A post whose status is not in `aps_archivable_statuses` is refused, so a trashed post
+cannot be archived. Pass `$force` as `true` to skip that check, as `wp post archive
+--force` does. A post that is already archived is always refused.
 
 #### `aps_unarchive_post( int $post_id = 0 ): WP_Post|bool`
 
@@ -50,14 +54,18 @@ matching filter, so use these rather than calling `current_user_can()` directly.
 | Function | Filter | Default capability |
 | --- | --- | --- |
 | `aps_current_user_can_view( $post_id = 0 )` | `aps_default_read_capability` | `read_private_posts`, or the post's own author |
-| `aps_current_user_can_archive( $post_id = 0 )` | `aps_default_archive_capability` | `edit_posts` for the author, `edit_others_posts` for anyone else |
-| `aps_current_user_can_unarchive( $post_id = 0 )` | `aps_default_unarchive_capability` | `edit_posts` for the author, `edit_others_posts` for anyone else |
+| `aps_current_user_can_archive( $post_id = 0 )` | `aps_default_archive_capability` | `edit_posts` for the author, `edit_others_posts` for anyone else, plus `edit_published_posts` if the post is published or scheduled |
+| `aps_current_user_can_unarchive( $post_id = 0 )` | `aps_default_unarchive_capability` | `edit_posts` for the author, `edit_others_posts` for anyone else, plus `publish_posts` if the post would be restored to published, scheduled, or private |
 | `aps_current_user_can_edit( $post_id = 0 )` | `aps_default_edit_capability` | `edit_post` |
 
 #### `aps_is_read_only(): bool`
 
 Whether archived content is read-only. Defaults to `true`. Filterable with
 `aps_is_read_only`.
+
+The plugin's stored setting runs on that filter first (priority 5), so a callback you
+add at the default priority receives the stored value, or the plugin default when none
+is stored, and has the final say.
 
 ### Links
 
