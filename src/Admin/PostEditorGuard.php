@@ -86,10 +86,8 @@ final class PostEditorGuard implements HookableInterface {
 			return $caps;
 		}
 
-		if ( 'edit_comment' === $cap || 'read_post' === $cap ) {
-			$post = $this->post_denied_in_nested_check( $cap, $user_id, $args[0] );
-
-			return $post && ReadOnlyPolicy::applies_to( $post ) ? $this->without_own_deny( $caps ) : $caps;
+		if ( in_array( $cap, array( 'edit_comment', 'read_post' ), true ) ) {
+			return $this->lift_nested_deny( $caps, $cap, $user_id, $args[0] );
 		}
 
 		$post = $this->resolve_post( $args[0] );
@@ -107,27 +105,44 @@ final class PostEditorGuard implements HookableInterface {
 	}
 
 	/**
-	 * The archived post whose nested `edit_post` check put this guard's deny
-	 * into another capability's answer, or null when none did.
+	 * Lift this guard's deny from a capability that core answers by asking
+	 * `edit_post`: `edit_comment`, and `read_post` in some cases.
 	 *
-	 * Core answers `edit_comment` by asking `edit_post` on the comment's post,
-	 * and `read_post` the same way when the post's status is neither public nor
+	 * @since 0.4.0
+	 * @param array<int, string> $caps    Primitive capabilities required.
+	 * @param string             $cap     Either `edit_comment` or `read_post`.
+	 * @param int                $user_id The user ID being checked.
+	 * @param mixed              $arg     First argument of the capability check.
+	 * @return array<int, string>
+	 *
+	 * @SuppressWarnings("PHPMD.StaticAccess") -- read-only policy lookup.
+	 */
+	private function lift_nested_deny( array $caps, string $cap, int $user_id, $arg ): array {
+		$post = 'edit_comment' === $cap
+			? $this->resolve_post( get_comment( $arg )?->comment_post_ID )
+			: $this->post_read_through_edit( $user_id, $arg );
+
+		if ( ! $post || ! ReadOnlyPolicy::applies_to( $post ) ) {
+			return $caps;
+		}
+
+		return $this->without_own_deny( $caps );
+	}
+
+	/**
+	 * The post named by a `read_post` check that core answers by asking
+	 * `edit_post`, or null when it answers another way.
+	 *
+	 * Core asks `edit_post` when the post's status is neither public nor
 	 * private and the user is not its author.
 	 *
 	 * @since 0.4.0
-	 * @param string $cap     The meta capability being mapped.
-	 * @param int    $user_id The user ID being checked.
-	 * @param mixed  $arg     First argument of the capability check.
+	 * @param int   $user_id The user ID being checked.
+	 * @param mixed $arg     First argument of the capability check.
 	 * @return \WP_Post|null
 	 */
-	private function post_denied_in_nested_check( string $cap, int $user_id, $arg ): ?\WP_Post {
-		if ( 'edit_comment' === $cap ) {
-			$comment = get_comment( $arg );
-
-			return $comment ? $this->resolve_post( $comment->comment_post_ID ) : null;
-		}
-
-		$post   = 'read_post' === $cap ? $this->resolve_post( $arg ) : null;
+	private function post_read_through_edit( int $user_id, $arg ): ?\WP_Post {
+		$post   = $this->resolve_post( $arg );
 		$status = $post ? get_post_status_object( $post->post_status ) : null;
 
 		if ( ! $status || $status->public || $status->private || (int) $post->post_author === $user_id ) {
