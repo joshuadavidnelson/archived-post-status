@@ -22,7 +22,7 @@ Install the plugin with wp-cli:
 
 {% code overflow="wrap" %}
 ```bash
-wp plugin install archive-post-status
+wp plugin install archived-post-status
 ```
 {% endcode %}
 
