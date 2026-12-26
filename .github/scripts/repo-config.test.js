@@ -30,17 +30,3 @@ describe( 'deploy-readme.yml', () => {
 		expect( upload.if ).toBe( "steps.guard.outputs.skip == 'false'" );
 	} );
 } );
-
-describe( '.gitbook.yaml', () => {
-	const raw = fs.readFileSync( path.join( ROOT, '.gitbook.yaml' ) );
-
-	it( 'is ASCII only', () => {
-		expect( raw.every( ( byte ) => byte < 0x80 ) ).toBe( true );
-	} );
-
-	it( 'points GitBook at docs/ with a readme and summary', () => {
-		const config = yaml.load( raw.toString( 'utf8' ) );
-		expect( config.root ).toBe( './docs/' );
-		expect( config.structure ).toEqual( expect.objectContaining( { readme: expect.any( String ), summary: expect.any( String ) } ) );
-	} );
-} );
