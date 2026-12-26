@@ -23,8 +23,6 @@ final class ArchiveMetaListener implements HookableInterface {
 	 * Hook descriptors.
 	 *
 	 * @return HookDescriptor[]
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array(
@@ -67,7 +65,6 @@ final class ArchiveMetaListener implements HookableInterface {
 	 * @param \WP_Post $post            The post object (archived form) before unarchiving (unused).
 	 *
 	 * @SuppressWarnings("PHPMD.UnusedFormalParameter") -- locked 3-arg hook signature.
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical value-object factory.
 	 */
 	public function delete_meta( int $post_id, string $previous_status, \WP_Post $post ): void {
 		$meta = ArchiveMeta::for_post( $post_id );

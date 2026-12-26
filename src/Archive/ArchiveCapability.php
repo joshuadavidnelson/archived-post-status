@@ -58,8 +58,6 @@ final class ArchiveCapability {
 	 * @since 0.4.0
 	 * @param int $post_id Optional. The post ID to check against. Default 0.
 	 * @return bool
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- the operation owns the restore status.
 	 */
 	public static function can_unarchive( int $post_id = 0 ): bool {
 
@@ -102,8 +100,6 @@ final class ArchiveCapability {
 	 * @param \WP_Post|null $post           The post to check against; null for screen-level checks.
 	 * @param string|null   $live_primitive Primitive needed to change what is published, if it changes.
 	 * @return string
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- shared post-type-primitive lookup.
 	 */
 	private static function default_capability( ?\WP_Post $post, ?string $live_primitive ): string {
 		if ( ! $post ) {
@@ -126,8 +122,6 @@ final class ArchiveCapability {
 	 * @param \WP_Post|null $post           The post to check against; null for screen-level checks.
 	 * @param string|null   $live_primitive Primitive needed to change what is published, if it changes.
 	 * @return bool
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- shared post-type-primitive lookup.
 	 */
 	private static function can_change_live_post( ?\WP_Post $post, ?string $live_primitive ): bool {
 		return ! $post

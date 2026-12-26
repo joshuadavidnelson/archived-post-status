@@ -37,8 +37,6 @@ final class BulkActionHandler {
 	 *                                    as received from WordPress — entries
 	 *                                    are not guaranteed to be int.
 	 * @return string
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- backed-enum hydration and canonical query-arg-name source.
 	 */
 	public function handle( string $sendback, string $doaction, array $post_ids ): string {
 		if ( empty( $post_ids ) ) {
@@ -129,8 +127,6 @@ final class BulkActionHandler {
 	 * Per-id processor for the archive path.
 	 *
 	 * @since 0.4.0
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical archivable-statuses lookup.
 	 */
 	private function process_archive_post( int $post_id, ArchiveAction $action, BulkActionResult $result ): void {
 		$cap = $action->capability_function();
@@ -208,8 +204,6 @@ final class BulkActionHandler {
 	 * @since 0.4.0
 	 * @param string $post_type The post type.
 	 * @return string
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- pure-functional URL builder and canonical query-arg-name source.
 	 */
 	public function get_redirect_url( string $post_type ): string {
 		$sendback = wp_get_referer();

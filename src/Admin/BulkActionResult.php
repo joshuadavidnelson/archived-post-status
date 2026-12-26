@@ -116,8 +116,6 @@ final class BulkActionResult {
 	 * {@see NoticeBuilder} already renders a count-only notice when `ids` is
 	 * absent, so a capped batch degrades to that rather than risking a
 	 * URL-length redirect failure or a truncated undo link.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical query-arg-name source.
 	 */
 	public function apply_to_url( string $url, ArchiveAction $action ): string {
 		$url = add_query_arg( $action->query_arg(), $this->count, $url );

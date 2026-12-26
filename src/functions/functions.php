@@ -30,8 +30,6 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
  *
  * @since 0.3.9
  * @return string
- *
- * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to {@see ArchiveLabel::value()}.
  */
 function aps_archived_label_string() {
 	return ArchiveLabel::value();
@@ -42,9 +40,6 @@ function aps_archived_label_string() {
  *
  * @since 0.4.0
  * @return array<int|string, string> List of supported post type slugs.
- *
- * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to
- * {@see SupportedPostTypes::all()}.
  */
 function aps_get_supported_post_types() {
 	return SupportedPostTypes::all();
@@ -56,9 +51,6 @@ function aps_get_supported_post_types() {
  * @since 0.4.0
  * @param  string $post_type
  * @return bool
- *
- * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to
- * {@see SupportedPostTypes::includes()}.
  */
 function aps_is_supported_post_type( $post_type ) {
 	return SupportedPostTypes::includes( (string) $post_type );
@@ -75,9 +67,6 @@ function aps_is_supported_post_type( $post_type ) {
  * @since 0.4.0
  * @param int $post_id Optional. The post ID to check against.
  * @return bool
- *
- * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to
- * {@see ViewCapability::granted()}.
  */
 function aps_current_user_can_view( $post_id = 0 ) {
 	return ViewCapability::granted( (int) $post_id );
@@ -87,9 +76,6 @@ function aps_current_user_can_view( $post_id = 0 ) {
  * Check if Archived content is read-only.
  *
  * @return bool
- *
- * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to
- * {@see ReadOnlyPolicy::enabled()}.
  */
 function aps_is_read_only() {
 	return ReadOnlyPolicy::enabled();
@@ -106,9 +92,6 @@ function aps_is_read_only() {
  * @since 0.4.0
  * @param int $post_id
  * @return bool
- *
- * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to
- * {@see ArchiveCapability::can_archive()}.
  */
 function aps_current_user_can_archive( $post_id = 0 ) {
 	return ArchiveCapability::can_archive( (int) $post_id );
@@ -123,9 +106,6 @@ function aps_current_user_can_archive( $post_id = 0 ) {
  * @since 0.4.0
  * @param int $post_id
  * @return bool
- *
- * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to
- * {@see ArchiveCapability::can_unarchive()}.
  */
 function aps_current_user_can_unarchive( $post_id = 0 ) {
 	return ArchiveCapability::can_unarchive( (int) $post_id );
@@ -169,8 +149,6 @@ function aps_current_user_can_edit( $post_id = 0 ) {
  * @param string $context Optional. The context. Default is 'display'.
  * @param string $action  Optional. The action. Default is 'archive'.
  * @return string|false URL used to perform the un/archive action, or false if the post does not exist or its post type is not supported.
- *
- * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to {@see ArchivePostLink::build()}.
  */
 function aps_get_archive_post_link( $post = 0, $context = 'display', $action = 'archive' ) {
 	$archive_action = ArchiveAction::tryFrom( (string) $action ) ?? ArchiveAction::Archive;
@@ -185,9 +163,6 @@ function aps_get_archive_post_link( $post = 0, $context = 'display', $action = '
  * @param int    $post    Optional. Post ID. Default is the global `$post`.
  * @param string $context Optional. The context. Default is 'display'.
  * @return string|false URL used to perform the unarchive action, or false if the post does not exist or its post type is not supported.
- *
- * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to
- * {@see ArchivePostLink::build()}.
  */
 function aps_get_unarchive_post_link( $post = 0, $context = 'display' ) {
 	return ArchivePostLink::build( $post, ArchiveAction::Unarchive, (string) $context );
@@ -209,9 +184,6 @@ function aps_get_unarchive_post_link( $post = 0, $context = 'display' ) {
  * @param string                $archived_link Optional. Base preview link to be used if it should differ from the
  *                                             post permalink. Default empty.
  * @return string|false URL used for the post preview, or false if the post does not exist.
- *
- * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to
- * {@see ArchivedPostLink::build()}.
  */
 function aps_get_archived_post_link( $post = null, $query_args = array(), $archived_link = '' ) {
 	return ArchivedPostLink::build( $post, (array) $query_args, (string) $archived_link );
@@ -229,8 +201,6 @@ function aps_get_archived_post_link( $post = null, $query_args = array(), $archi
  * @param bool $force   Skip the archivable-status check.
  * @return bool|WP_Post
  *
- * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to
- * {@see ArchiveOperation::perform()}.
  * @SuppressWarnings("PHPMD.BooleanArgumentFlag") -- `$force` mirrors `wp post archive --force`.
  */
 function aps_archive_post( $post_id = 0, $force = false ) {
@@ -249,9 +219,6 @@ function aps_archive_post( $post_id = 0, $force = false ) {
  * @since 0.4.0
  * @param int $post_id
  * @return bool|WP_Post
- *
- * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to
- * {@see UnarchiveOperation::perform()}.
  */
 function aps_unarchive_post( $post_id = 0 ) {
 	return UnarchiveOperation::perform( (int) $post_id );
@@ -269,9 +236,6 @@ function aps_unarchive_post( $post_id = 0 ) {
  * @param int    $post_id         Post ID (unused, required for filter signature).
  * @param string $previous_status The previous status to restore.
  * @return string
- *
- * @SuppressWarnings("PHPMD.StaticAccess") -- delegate to
- * {@see UnarchiveOperation::set_previous_status()}.
  */
 function aps_unarchive_post_set_previous_status( $new_status, $post_id, $previous_status ) {
 	return UnarchiveOperation::set_previous_status(

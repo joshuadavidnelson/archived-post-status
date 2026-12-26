@@ -57,8 +57,6 @@ final class ArchiveCommand extends Command {
 	 * @param int                  $post_id    The post ID to validate.
 	 * @param array<string, mixed> $assoc_args Associative CLI flags (--force, --defer-term-counting).
 	 * @return CliResult|null Error result, or null if validation passes.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical vocabulary lookups.
 	 */
 	protected function validate( int $post_id, array $assoc_args ): ?CliResult {
 		$pt_error = $this->ensure_supported_post_type( $post_id );

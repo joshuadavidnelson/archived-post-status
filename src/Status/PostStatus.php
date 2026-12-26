@@ -20,8 +20,6 @@ final class PostStatus implements HookableInterface {
 	 *
 	 * @since 0.4.0
 	 * @return HookDescriptor[]
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array(
@@ -36,8 +34,6 @@ final class PostStatus implements HookableInterface {
 	 *
 	 * @since 0.4.0
 	 * @return void
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	public function register_status(): void {
 		register_post_status( PostStatusValue::resolved_slug(), $this->status_args() );
@@ -51,8 +47,6 @@ final class PostStatus implements HookableInterface {
 	 *
 	 * @since 0.4.0
 	 * @return void
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	public function refresh_status(): void {
 		if ( get_post_status_object( PostStatusValue::resolved_slug() ) ) {
@@ -180,8 +174,6 @@ final class PostStatus implements HookableInterface {
 	 * @param array<string, string> $post_states The current post states (state key => label).
 	 * @param \WP_Post              $post        The post object.
 	 * @return array<string, string>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	public function display_post_states( array $post_states, \WP_Post $post ): array {
 		$slug = PostStatusValue::resolved_slug();

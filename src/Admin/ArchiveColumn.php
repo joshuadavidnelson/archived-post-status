@@ -28,8 +28,6 @@ final class ArchiveColumn implements HookableInterface {
 	/**
 	 * @since 0.4.0
 	 * @return array<int, HookDescriptor>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array(
@@ -58,8 +56,6 @@ final class ArchiveColumn implements HookableInterface {
 	 *
 	 * @since 0.4.0
 	 * @return array<int, HookDescriptor>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	private function post_type_hooks(): array {
 		$descriptors = array();
@@ -96,8 +92,6 @@ final class ArchiveColumn implements HookableInterface {
 	 *
 	 * @param array<string, string> $columns Column header map (column key => label).
 	 * @return array<string, string>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor and label accessor.
 	 */
 	public function add_column( array $columns ): array {
 		if ( ! in_array( PostStatusValue::resolved_slug(), (array) get_query_var( 'post_status' ), true ) ) {
@@ -119,8 +113,6 @@ final class ArchiveColumn implements HookableInterface {
 	 *
 	 * @param array<string, string> $columns Sortable column map (column key => orderby key).
 	 * @return array<string, string>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	public function register_sortable( array $columns ): array {
 		if ( ! in_array( PostStatusValue::resolved_slug(), (array) get_query_var( 'post_status' ), true ) ) {
@@ -149,8 +141,6 @@ final class ArchiveColumn implements HookableInterface {
 	 * @param array<int, \WP_Post> $posts The posts about to be rendered.
 	 * @param \WP_Query            $query The query that produced them.
 	 * @return array<int, \WP_Post>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	public function prime_archive_user_cache( array $posts, \WP_Query $query ): array {
 		if ( ! is_admin() || ! $query->is_main_query() ) {
@@ -185,8 +175,6 @@ final class ArchiveColumn implements HookableInterface {
 	 *
 	 * @param string $column_name The current column key.
 	 * @param int    $post_id     The current post ID.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical value-object factory and cell renderer.
 	 */
 	public function render_cell( string $column_name, int $post_id ): void {
 		if ( self::COLUMN_KEY !== $column_name ) {

@@ -67,7 +67,6 @@ final class ArchiveOperation {
 	 * @param bool $force   Skip the archivable-status check; used by `wp post archive --force`.
 	 * @return \WP_Post|bool
 	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical slug and archivable-statuses lookups.
 	 * @SuppressWarnings("PHPMD.BooleanArgumentFlag") -- `$force` mirrors `wp post archive --force`.
 	 */
 	public static function perform( int $post_id, bool $force = false ): \WP_Post|bool {

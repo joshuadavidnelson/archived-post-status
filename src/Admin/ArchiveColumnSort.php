@@ -35,8 +35,6 @@ final class ArchiveColumnSort implements HookableInterface {
 	/**
 	 * @since 0.4.0
 	 * @return array<int, HookDescriptor>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array(
@@ -83,8 +81,6 @@ final class ArchiveColumnSort implements HookableInterface {
 	 * @param string    $join  The current JOIN clause.
 	 * @param \WP_Query $query The query being filtered.
 	 * @return string
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- stateless SQL-fragment builder.
 	 */
 	public function filter_sort_join( string $join, \WP_Query $query ): string {
 		if ( $query !== $this->sort_query ) {
@@ -107,8 +103,6 @@ final class ArchiveColumnSort implements HookableInterface {
 	 * @param string    $orderby The current ORDER BY clause.
 	 * @param \WP_Query $query   The query being filtered.
 	 * @return string
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- stateless SQL-fragment builder.
 	 */
 	public function filter_sort_orderby( string $orderby, \WP_Query $query ): string {
 		if ( $query !== $this->sort_query ) {

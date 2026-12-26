@@ -62,8 +62,6 @@ final class UnarchiveOperation {
 	 * @since 0.4.0
 	 * @param int $post_id The post ID to unarchive.
 	 * @return \WP_Post|bool
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical value-object factory.
 	 */
 	public static function perform( int $post_id ): \WP_Post|bool {
 		$post = self::validate( $post_id );
@@ -145,8 +143,6 @@ final class UnarchiveOperation {
 	 * resolved archive status.
 	 *
 	 * @return \WP_Post|false
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	private static function validate( int $post_id ): \WP_Post|false {
 		$post = get_post( $post_id );
@@ -169,8 +165,6 @@ final class UnarchiveOperation {
 	 * for pre-0.4.0 archives that recorded no meta.
 	 *
 	 * @return array{0:string,1:string,2:string,3:string}
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical value-object factory.
 	 */
 	private static function resolve_restore_values( int $post_id ): array {
 		$meta = ArchiveMeta::for_post( $post_id );

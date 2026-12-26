@@ -44,8 +44,6 @@ final class Notices implements HookableInterface {
 	 *
 	 * @since 0.4.0
 	 * @return HookDescriptor[]
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array(

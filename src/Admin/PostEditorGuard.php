@@ -35,8 +35,6 @@ final class PostEditorGuard implements HookableInterface {
 
 	/**
 	 * @return array<int, HookDescriptor>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array(
@@ -66,8 +64,6 @@ final class PostEditorGuard implements HookableInterface {
 	 * @param int                $user_id The user ID being checked.
 	 * @param array<int, mixed>  $args    Context arguments.
 	 * @return array<int, string>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- read-only policy and primitive lookups.
 	 */
 	public function deny_editing_archived( array $caps, string $cap, int $user_id, array $args ): array {
 		// Runs on most capability checks, so bail before get_post().
@@ -103,8 +99,6 @@ final class PostEditorGuard implements HookableInterface {
 	 * @param int                $user_id The user ID being checked.
 	 * @param mixed              $arg     First argument of the capability check.
 	 * @return array<int, string>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- read-only policy lookup.
 	 */
 	private function lift_nested_deny( array $caps, string $cap, int $user_id, $arg ): array {
 		$post = 'edit_comment' === $cap
@@ -185,8 +179,6 @@ final class PostEditorGuard implements HookableInterface {
 	 * Redirect or block access when an archived post is opened in the editor.
 	 *
 	 * @since 0.4.0
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- read-only policy lookup.
 	 */
 	public function enforce_read_only(): void {
 		$post = $this->post_in_request();
@@ -272,8 +264,6 @@ final class PostEditorGuard implements HookableInterface {
 	 * @since 0.4.0
 	 * @param \WP_Post $post The archived post.
 	 * @return never
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- pure-functional URL builder.
 	 */
 	private function redirect_to_list( \WP_Post $post ): never {
 		$url = PostListUrlBuilder::for_post_type( $post->post_type, true );

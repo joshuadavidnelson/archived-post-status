@@ -31,8 +31,6 @@ final class Registrar implements HookableInterface {
 
 	/**
 	 * @return HookDescriptor[]
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array( HookDescriptor::action( 'cli_init', array( $this, 'cli' ) ) );

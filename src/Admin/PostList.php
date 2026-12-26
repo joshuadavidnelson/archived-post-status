@@ -42,8 +42,6 @@ final class PostList implements HookableInterface {
 	 *
 	 * @since 0.4.0
 	 * @return HookDescriptor[]
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array(
@@ -81,8 +79,6 @@ final class PostList implements HookableInterface {
 	 *
 	 * @since 0.4.0
 	 * @return HookDescriptor[]
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	private function post_type_hooks(): array {
 		$hooks = array();
@@ -108,8 +104,6 @@ final class PostList implements HookableInterface {
 	 * @since 0.4.0
 	 * @param array<int, string> $vars Current query var names.
 	 * @return array<int, string>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical query-arg-name source.
 	 */
 	public function query_vars( array $vars ): array {
 		return array_merge( $vars, NoticeQueryArg::values() );
@@ -127,8 +121,6 @@ final class PostList implements HookableInterface {
 	 * @param bool     $show Whether core would show the checkbox.
 	 * @param \WP_Post $post The row's post.
 	 * @return bool
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	public function show_archived_row_checkbox( bool $show, \WP_Post $post ): bool {
 		if ( $show || PostStatusValue::resolved_slug() !== $post->post_status ) {
@@ -144,8 +136,6 @@ final class PostList implements HookableInterface {
 	 * @since 0.4.0
 	 * @param array<string, string> $actions Bulk action map (action key => label).
 	 * @return array<string, string>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical vocabulary lookups.
 	 */
 	public function bulk_actions( array $actions ): array {
 		// Multi-status filters (?post_status[]=publish&post_status[]=archive)
@@ -176,8 +166,6 @@ final class PostList implements HookableInterface {
 	 * @param array<string, string> $actions Current post row actions (action key => HTML link).
 	 * @param \WP_Post              $post    Post object.
 	 * @return array<string, string>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- pure-function policy helper.
 	 */
 	public function row_actions( array $actions, \WP_Post $post ): array {
 		return RowActionPolicy::for_post( $post, $actions );

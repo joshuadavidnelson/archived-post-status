@@ -55,8 +55,6 @@ final class NoticeBuilder {
 	 * @since 0.4.0
 	 * @param string $post_type The current post type.
 	 * @return array<int, string> List of formatted notice message strings.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical query-arg-name source.
 	 */
 	public function build_notices( string $post_type ): array {
 		$notices = array();
@@ -133,8 +131,6 @@ final class NoticeBuilder {
 	 * @param string $bucket Bucket name (one of {@see self::BUCKET_NAMES}).
 	 * @param int    $count  Non-zero post count for this bucket.
 	 * @return string The fragment, or '' for an unknown bucket.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical query-arg-name source.
 	 */
 	private function format_reason( string $bucket, int $count ): string {
 		$message = match ( $bucket ) {

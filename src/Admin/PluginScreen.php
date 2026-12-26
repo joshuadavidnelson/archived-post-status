@@ -27,8 +27,6 @@ final class PluginScreen implements HookableInterface {
 
 	/**
 	 * @return array<int, HookDescriptor>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array(
@@ -81,8 +79,6 @@ final class PluginScreen implements HookableInterface {
 	 *
 	 * @since 0.4.0
 	 * @return bool
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	private function has_archived_posts(): bool {
 		$archived = get_posts(

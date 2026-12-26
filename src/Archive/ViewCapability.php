@@ -55,8 +55,6 @@ final class ViewCapability {
 	 * @param \WP_Post $post    The archived post.
 	 * @param int      $user_id The user being checked.
 	 * @return string
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- shared post-type-primitive lookup.
 	 */
 	public static function required_for( \WP_Post $post, int $user_id ): string {
 		$own_primitive = PostTypeCapabilityPrimitive::resolve( $post->post_type, 'edit_posts' );
@@ -81,8 +79,6 @@ final class ViewCapability {
 	 * @since 0.4.0
 	 * @param int $post_id The post ID to check against; 0 disables the fallback.
 	 * @return bool
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- shared post-type-primitive lookup.
 	 */
 	private static function author_owns_and_can_edit( int $post_id ): bool {
 		if ( $post_id <= 0 ) {

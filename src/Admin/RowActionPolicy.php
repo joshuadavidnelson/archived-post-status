@@ -61,8 +61,6 @@ final class RowActionPolicy {
 	 * @param \WP_Post              $post    Post object whose row is being rendered.
 	 * @param array<string, string> $actions Incoming row-actions array from the WP filter.
 	 * @return array<string, string>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical vocabulary lookups.
 	 */
 	public static function for_post( \WP_Post $post, array $actions ): array {
 		$archive_cap   = ArchiveAction::Archive->capability_function();

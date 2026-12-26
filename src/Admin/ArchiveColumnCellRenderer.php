@@ -26,8 +26,6 @@ final class ArchiveColumnCellRenderer {
 	 *
 	 * @since 0.4.0
 	 * @return string
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable label accessor.
 	 */
 	public static function column_label(): string {
 		return ArchiveLabel::value();
@@ -81,8 +79,6 @@ final class ArchiveColumnCellRenderer {
 	 * @since 0.4.0
 	 * @param ArchiveMeta $meta The archive metadata for the post.
 	 * @return string Escaped HTML, ready to echo as-is.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical label/name accessors.
 	 */
 	public static function render( ArchiveMeta $meta ): string {
 		if ( ! $meta->archive_date ) {

@@ -24,8 +24,6 @@ final class AccessGuard implements HookableInterface {
 
 	/**
 	 * @return array<int, HookDescriptor>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array(
@@ -43,8 +41,6 @@ final class AccessGuard implements HookableInterface {
 	 * query types are left unchanged.
 	 *
 	 * @since 0.4.0
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	public function enforce_access(): void {
 		if ( ! is_singular() ) {
@@ -86,8 +82,6 @@ final class AccessGuard implements HookableInterface {
 	 * @param string    $where The WHERE clause.
 	 * @param \WP_Query $query The query being filtered.
 	 * @return string
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	public function limit_lists_to_own( string $where, \WP_Query $query ): string {
 		$is_admin_list = is_admin() && $query->is_main_query();
@@ -125,8 +119,6 @@ final class AccessGuard implements HookableInterface {
 	 * @param string    $type   Post type.
 	 * @param string    $perm   'readable' when the count is limited to the current user.
 	 * @return \stdClass
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	public function count_own_archived( \stdClass $counts, string $type, string $perm ): \stdClass {
 		$slug = PostStatusValue::resolved_slug();
@@ -164,8 +156,6 @@ final class AccessGuard implements HookableInterface {
 	 * @param int                $user_id The user ID being checked.
 	 * @param array<int, mixed>  $args    Context arguments.
 	 * @return array<int, string>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- view policy and primitive lookups.
 	 */
 	public function require_view_capability( array $caps, string $cap, int $user_id, array $args ): array {
 		// Runs on most capability checks, so bail before get_post().

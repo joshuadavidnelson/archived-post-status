@@ -27,8 +27,6 @@ final class ArchiveTitle implements HookableInterface {
 	 *
 	 * @since 0.4.0
 	 * @return HookDescriptor[]
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array(
@@ -43,8 +41,6 @@ final class ArchiveTitle implements HookableInterface {
 	 * @param  int    $post_id (optional)
 	 *
 	 * @return string
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	public function filter_title( $title, $post_id = null ) {
 

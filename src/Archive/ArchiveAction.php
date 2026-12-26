@@ -29,8 +29,6 @@ enum ArchiveAction: string {
 	 * The query arg name written to the redirect URL to report this action's
 	 * result count — {@see NoticeQueryArg::Archived} or
 	 * {@see NoticeQueryArg::Unarchived}.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical query-arg-name source.
 	 */
 	public function query_arg(): string {
 		return match ( $this ) {

@@ -26,8 +26,6 @@ final class HookAdapter implements HookableInterface {
 
 	/**
 	 * @return array<int, HookDescriptor>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array(
@@ -79,8 +77,6 @@ final class HookAdapter implements HookableInterface {
 	 *
 	 * @param bool $default The incoming filter value.
 	 * @return bool
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical settings-store accessor.
 	 */
 	public function is_read_only( bool $default ): bool {
 		return Store::get( 'is_read_only', $default );

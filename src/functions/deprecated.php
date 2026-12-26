@@ -50,8 +50,6 @@ function aps_is_excluded_post_type( $post_type ) {
  * @since 0.3.9
  * @deprecated 0.4.0 Use apply_filters( 'aps_post_status_slug', 'archive' ) instead.
  * @return string
- *
- * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
  */
 function aps_post_status_slug() {
 

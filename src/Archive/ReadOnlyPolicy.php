@@ -41,8 +41,6 @@ final class ReadOnlyPolicy {
 	 * @since 0.4.0
 	 * @param \WP_Post $post The post to test.
 	 * @return bool
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	public static function applies_to( \WP_Post $post ): bool {
 		return self::enabled()

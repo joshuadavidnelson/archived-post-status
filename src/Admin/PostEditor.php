@@ -23,8 +23,6 @@ final class PostEditor implements HookableInterface {
 
 	/**
 	 * @return array<int, HookDescriptor>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array(
@@ -40,8 +38,6 @@ final class PostEditor implements HookableInterface {
 	 * unsupported post type regardless of the capability result.
 	 *
 	 * @since 0.4.0
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical archivable-statuses lookup.
 	 */
 	public function post_submitbox_archive_button(): void {
 		$post_id = get_the_ID();
@@ -70,8 +66,6 @@ final class PostEditor implements HookableInterface {
 	 *
 	 * @since 0.4.0
 	 * @param string $hook The current admin page hook.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- pure environment-introspection helper.
 	 */
 	public function enqueue_scripts( string $hook ): void {
 		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {

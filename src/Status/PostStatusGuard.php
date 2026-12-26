@@ -32,8 +32,6 @@ final class PostStatusGuard implements HookableInterface {
 
 	/**
 	 * @return array<int, HookDescriptor>
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- HookDescriptor named constructors.
 	 */
 	public function hooks(): array {
 		return array(
@@ -52,8 +50,6 @@ final class PostStatusGuard implements HookableInterface {
 	 * @since 0.4.0
 	 * @param int      $post_id The post ID.
 	 * @param \WP_Post $post    The post object.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical slug and in-flight accessors.
 	 */
 	public function enforce_archive_state( int $post_id, \WP_Post $post ): void {
 		if ( ArchiveOperation::in_flight() ) {
@@ -103,8 +99,6 @@ final class PostStatusGuard implements HookableInterface {
 	 * @param string   $new_status New post status.
 	 * @param string   $old_status Post status before the transition.
 	 * @param \WP_Post $post       Post object, post-transition.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical slug, in-flight, and meta accessors.
 	 */
 	public function restore_state_on_exit( string $new_status, string $old_status, \WP_Post $post ): void {
 		$slug = PostStatusValue::resolved_slug();

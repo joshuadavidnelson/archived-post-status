@@ -46,8 +46,6 @@ final class UnarchiveCommand extends Command {
 	 * @param int                  $post_id    The post ID to validate.
 	 * @param array<string, mixed> $assoc_args Associative CLI flags (--status, --defer-term-counting).
 	 * @return CliResult|null Error result, or null if validation passes.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	protected function validate( int $post_id, array $assoc_args ): ?CliResult {
 		$is_archived = PostStatusValue::resolved_slug() === get_post_status( $post_id );
