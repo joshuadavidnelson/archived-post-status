@@ -511,6 +511,7 @@ class PostListTest extends TestCase {
 
 		// Cap check: real aps_current_user_can_archive resolves through
 		// the `aps_default_archive_capability` filter then current_user_can.
+		$this->grantLivePostCapabilities();
 		\WP_Mock::userFunction( 'current_user_can' )
 			->with( 'edit_others_posts', 11 )
 			->andReturn( true );

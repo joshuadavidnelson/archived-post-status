@@ -67,7 +67,7 @@ class ReadOnlyPolicyTest extends TestCase {
 	 * @covers ArchivedPostStatus\Archive\ReadOnlyPolicy::applies_to
 	 */
 	public function test_applies_to_is_true_for_archived_post_while_enabled() {
-		$post = new \WP_Post( array( 'ID' => 5, 'post_status' => 'archive' ) );
+		$post = new \WP_Post( array( 'ID' => 5, 'post_status' => 'archive', 'post_type' => 'post' ) );
 
 		$this->assertTrue( ReadOnlyPolicy::applies_to( $post ) );
 	}
@@ -82,7 +82,7 @@ class ReadOnlyPolicyTest extends TestCase {
 			->with( true )
 			->reply( false );
 
-		$post = new \WP_Post( array( 'ID' => 5, 'post_status' => 'archive' ) );
+		$post = new \WP_Post( array( 'ID' => 5, 'post_status' => 'archive', 'post_type' => 'post' ) );
 
 		$this->assertFalse( ReadOnlyPolicy::applies_to( $post ) );
 	}
@@ -108,7 +108,19 @@ class ReadOnlyPolicyTest extends TestCase {
 			->with( 'archive' )
 			->reply( 'shelved' );
 
-		$this->assertTrue( ReadOnlyPolicy::applies_to( new \WP_Post( array( 'post_status' => 'shelved' ) ) ) );
-		$this->assertFalse( ReadOnlyPolicy::applies_to( new \WP_Post( array( 'post_status' => 'archive' ) ) ) );
+		$this->assertTrue( ReadOnlyPolicy::applies_to( new \WP_Post( array( 'post_status' => 'shelved', 'post_type' => 'post' ) ) ) );
+		$this->assertFalse( ReadOnlyPolicy::applies_to( new \WP_Post( array( 'post_status' => 'archive', 'post_type' => 'post' ) ) ) );
+	}
+
+	/**
+	 * A post type that cannot be archived is not locked either: 0.3.x could
+	 * archive non-public types, and those posts must not be stranded.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ReadOnlyPolicy::applies_to
+	 */
+	public function test_applies_to_is_false_for_archived_post_of_unsupported_type() {
+		$post = new \WP_Post( array( 'post_status' => 'archive', 'post_type' => 'internal_doc' ) );
+
+		$this->assertFalse( ReadOnlyPolicy::applies_to( $post ) );
 	}
 }

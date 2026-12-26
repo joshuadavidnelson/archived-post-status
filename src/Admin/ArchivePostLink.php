@@ -30,7 +30,7 @@ final class ArchivePostLink {
 	 * @param int|\WP_Post  $post    Post ID or WP_Post object. Defaults to the global `$post` via get_post().
 	 * @param ArchiveAction $action  Archive action enum (Archive or Unarchive).
 	 * @param string        $context Optional. The context. Default is 'display'.
-	 * @return string|false URL used to perform the un/archive action, or false if the post does not exist or its post type is not supported.
+	 * @return string|false URL used to perform the un/archive action, or false if the post does not exist or its post type cannot be archived. The unarchive link ignores post type support.
 	 */
 	public static function build( int|\WP_Post $post, ArchiveAction $action, string $context = 'display' ): string|false {
 
@@ -41,7 +41,7 @@ final class ArchivePostLink {
 
 		$post_type_object = get_post_type_object( $post->post_type );
 		if ( ! $post_type_object
-			|| ! aps_is_supported_post_type( $post->post_type ) ) {
+			|| ( ArchiveAction::Archive === $action && ! aps_is_supported_post_type( $post->post_type ) ) ) {
 				return false;
 		}
 

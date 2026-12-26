@@ -96,7 +96,8 @@ final class PostActionHandler implements HookableInterface {
 			return;
 		}
 
-		if ( ! aps_is_supported_post_type( $post->post_type ) ) {
+		// Unarchive serves every post type, so no archived post gets stuck.
+		if ( ArchiveAction::Archive === $action && ! aps_is_supported_post_type( $post->post_type ) ) {
 			return;
 		}
 

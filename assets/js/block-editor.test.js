@@ -11,10 +11,24 @@ const {
 
 describe( 'block-editor: archive button', () => {
 	let globals;
+	let status;
 
 	beforeEach( () => {
+		status = 'draft';
 		globals = {
 			wp: {
+				data: {
+					useSelect: jest.fn( ( select ) =>
+						select( ( store ) =>
+							store === 'core/editor'
+								? {
+										getCurrentPostAttribute: ( name ) =>
+											( { status } )[ name ],
+								  }
+								: undefined
+						)
+					),
+				},
 				element: {
 					// Record the element tree as plain objects so structure
 					// and props are directly assertable.
@@ -25,10 +39,14 @@ describe( 'block-editor: archive button', () => {
 					} ) ),
 				},
 				plugins: { registerPlugin: jest.fn() },
-				editPost: { PluginPostStatusInfo: 'PluginPostStatusInfo' },
+				editor: { PluginPostStatusInfo: 'PluginPostStatusInfo' },
+				editPost: {
+					PluginPostStatusInfo: 'DeprecatedPluginPostStatusInfo',
+				},
 				i18n: { __: jest.fn( ( text ) => text ) },
 			},
 			archivedPostStatus: {
+				archivableStatuses: [ 'publish', 'draft' ],
 				canArchive: true,
 				archiveUrl:
 					'http://example.com/wp-admin/post.php?post=1&action=archive&_wpnonce=abc',
@@ -59,6 +77,23 @@ describe( 'block-editor: archive button', () => {
 		);
 		expect( anchor.children[ 0 ] ).toBe( 'Archive' );
 	} );
+
+	test( 'falls back to the wp.editPost panel before WordPress 6.6', () => {
+		globals.wp.editor = {};
+
+		expect( apsArchiveButton( globals ).type ).toBe(
+			'DeprecatedPluginPostStatusInfo'
+		);
+	} );
+
+	test.each( [ 'auto-draft', 'archive' ] )(
+		'renders nothing while the saved status is %s',
+		( unarchivable ) => {
+			status = unarchivable;
+
+			expect( apsArchiveButton( globals ) ).toBeNull();
+		}
+	);
 
 	test( 'dismissing the confirm blocks the navigation', () => {
 		globals.confirm.mockReturnValue( false );

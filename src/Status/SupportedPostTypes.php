@@ -26,12 +26,15 @@ final class SupportedPostTypes {
 	 *
 	 * Memoized per request: this runs several times per list-table row via
 	 * `aps_is_supported_post_type()`, and get_post_types() plus two
-	 * apply_filters() passes each time added up. Safe because the callers that
-	 * need just-registered post types are deferred to `wp_loaded`, after every
-	 * `init`-priority registration.
+	 * apply_filters() passes each time added up. The memo starts at
+	 * `wp_loaded`, after every `init` callback: an earlier call, such as
+	 * {@see PostStatus::register_status()}'s, runs before themes have
+	 * registered their post types and would otherwise drop them for the whole
+	 * request.
 	 *
-	 * Anything registering a post type or changing the filters mid-request
-	 * must call {@see reset()} or the change waits for the next request.
+	 * Anything registering a post type or changing the filters after
+	 * `wp_loaded` must call {@see reset()} or the change waits for the next
+	 * request.
 	 *
 	 * @since 0.4.0
 	 * @return array<int|string, string> List of supported post type slugs.
@@ -63,9 +66,13 @@ final class SupportedPostTypes {
 		 * @param array $post_types An array of post type slugs.
 		 * @return array
 		 */
-		self::$cache = (array) apply_filters( 'aps_supported_post_types', $supported_post_types );
+		$supported_post_types = (array) apply_filters( 'aps_supported_post_types', $supported_post_types );
 
-		return self::$cache;
+		if ( did_action( 'wp_loaded' ) ) {
+			self::$cache = $supported_post_types;
+		}
+
+		return $supported_post_types;
 	}
 
 	/**

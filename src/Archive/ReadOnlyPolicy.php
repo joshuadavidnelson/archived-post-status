@@ -37,8 +37,13 @@ final class ReadOnlyPolicy {
 	}
 
 	/**
-	 * Whether a post is read-only right now: read-only mode is enabled and the
-	 * post's status is the resolved archived slug.
+	 * Whether a post is read-only right now: read-only mode is enabled, the
+	 * post's status is the resolved archived slug, and its type can be
+	 * archived.
+	 *
+	 * An archived post of an unsupported type, such as a non-public one
+	 * archived on 0.3.x, stays editable: the site has said the plugin does not
+	 * manage that type.
 	 *
 	 * @since 0.4.0
 	 * @param \WP_Post $post The post to test.
@@ -47,6 +52,8 @@ final class ReadOnlyPolicy {
 	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	public static function applies_to( \WP_Post $post ): bool {
-		return self::enabled() && PostStatusValue::resolved_slug() === $post->post_status;
+		return self::enabled()
+			&& PostStatusValue::resolved_slug() === $post->post_status
+			&& aps_is_supported_post_type( $post->post_type );
 	}
 }

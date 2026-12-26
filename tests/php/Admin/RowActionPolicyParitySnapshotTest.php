@@ -145,6 +145,7 @@ class RowActionPolicyParitySnapshotTest extends TestCase {
 		$can_unarchive = ( 'full_caps' === $caps );
 		$can_view      = ( 'full_caps' === $caps || 'view_only' === $caps );
 
+		$this->grantLivePostCapabilities();
 		\WP_Mock::userFunction( 'current_user_can' )
 			->with( 'edit_others_posts', (int) $post_id_used_for_cap_checks )
 			->andReturn( $can_archive );
@@ -160,7 +161,7 @@ class RowActionPolicyParitySnapshotTest extends TestCase {
 				if ( is_object( $arg ) ) {
 					return $arg;
 				}
-				$post              = new \stdClass();
+				$post              = new \WP_Post();
 				$post->ID          = (int) $arg;
 				$post->post_type   = 'post';
 				$post->post_status = 'publish';

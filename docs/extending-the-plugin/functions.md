@@ -54,8 +54,8 @@ matching filter, so use these rather than calling `current_user_can()` directly.
 | Function | Filter | Default capability |
 | --- | --- | --- |
 | `aps_current_user_can_view( $post_id = 0 )` | `aps_default_read_capability` | `read_private_posts`, or the post's own author |
-| `aps_current_user_can_archive( $post_id = 0 )` | `aps_default_archive_capability` | `edit_posts` for the author, `edit_others_posts` for anyone else |
-| `aps_current_user_can_unarchive( $post_id = 0 )` | `aps_default_unarchive_capability` | `edit_posts` for the author, `edit_others_posts` for anyone else |
+| `aps_current_user_can_archive( $post_id = 0 )` | `aps_default_archive_capability` | `edit_posts` for the author, `edit_others_posts` for anyone else, plus `edit_published_posts` if the post is published or scheduled |
+| `aps_current_user_can_unarchive( $post_id = 0 )` | `aps_default_unarchive_capability` | `edit_posts` for the author, `edit_others_posts` for anyone else, plus `publish_posts` if the post would be restored to published, scheduled, or private |
 | `aps_current_user_can_edit( $post_id = 0 )` | `aps_default_edit_capability` | `edit_post` |
 
 #### `aps_is_read_only(): bool`

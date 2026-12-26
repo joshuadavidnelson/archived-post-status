@@ -105,10 +105,9 @@ final class ArchiveTitle implements HookableInterface {
 
 		if ( ! empty( $label ) ) {
 
-			// esc_html, not esc_attr: `the_title` consumers render in body
-			// text, where esc_attr would over-escape ampersands and quotes
-			// that should appear as literal characters.
-			$safe_strings = array_filter( array_map( 'esc_html', array( $label, $sep ) ) );
+			// Post-safe HTML is allowed, as in the title itself, so a site can
+			// wrap its label in markup.
+			$safe_strings = array_filter( array_map( 'wp_kses_post', array( $label, $sep ) ) );
 
 			$title = $before ? implode( '', $safe_strings ) . $title : $title . implode( '', array_reverse( $safe_strings ) );
 		}

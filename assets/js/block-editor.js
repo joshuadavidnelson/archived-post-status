@@ -3,18 +3,33 @@
 	 * Block editor Archive button, rendered into the post-status panel.
 	 *
 	 * The server side (Admin\PostEditor) enqueues this for supported post types
-	 * and localizes `archivedPostStatus.canArchive` / `.archiveUrl`.
+	 * and localizes `archivedPostStatus.canArchive` / `.archiveUrl` /
+	 * `.archivableStatuses`. The status is read from the editor store, which
+	 * follows every save: a new post gets its button once it is first saved.
 	 *
-	 * @param {Object} globals Host globals: wp.element/plugins/editPost/i18n,
-	 *                         archivedPostStatus, confirm.
-	 * @return {?Object} The element tree, or null when the user cannot archive.
+	 * @param {Object} globals Host globals: wp.data/element/plugins/editor/
+	 *                         editPost/i18n, archivedPostStatus, confirm.
+	 * @return {?Object} The element tree, or null when the user cannot archive
+	 *                   or the saved post has no archivable status.
 	 */
 	function apsArchiveButton( globals ) {
 		const el = globals.wp.element.createElement;
-		const PluginPostStatusInfo = globals.wp.editPost.PluginPostStatusInfo;
+		// WordPress 6.6 moved the component from wp.editPost to wp.editor.
+		const PluginPostStatusInfo =
+			globals.wp.editor.PluginPostStatusInfo ||
+			globals.wp.editPost.PluginPostStatusInfo;
 		const __ = globals.wp.i18n.__;
 
-		if ( ! globals.archivedPostStatus.canArchive ) {
+		const status = globals.wp.data.useSelect(
+			( select ) =>
+				select( 'core/editor' ).getCurrentPostAttribute( 'status' ),
+			[]
+		);
+
+		if (
+			! globals.archivedPostStatus.canArchive ||
+			! globals.archivedPostStatus.archivableStatuses.includes( status )
+		) {
 			return null;
 		}
 

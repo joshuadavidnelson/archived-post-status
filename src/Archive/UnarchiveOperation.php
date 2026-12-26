@@ -125,6 +125,20 @@ final class UnarchiveOperation {
 	}
 
 	/**
+	 * The status {@see perform()} would restore a post to.
+	 *
+	 * @since 0.4.0
+	 * @param int $post_id The post ID.
+	 * @return string
+	 */
+	public static function restored_status( int $post_id ): string {
+		[ $previous_status, $new_status ] = self::resolve_restore_values( $post_id );
+
+		/** This filter is documented in src/Archive/UnarchiveOperation.php */
+		return (string) apply_filters( 'aps_unarchive_post_status', $new_status, $post_id, $previous_status );
+	}
+
+	/**
 	 * Validate the post id and return the pre-unarchive {@see \WP_Post} snapshot.
 	 *
 	 * Returns `false` when the post does not exist or is not currently in the

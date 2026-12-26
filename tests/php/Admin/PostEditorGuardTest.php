@@ -393,6 +393,7 @@ class PostEditorGuardTest extends TestCase {
 			'post_status' => 'archive',
 			'post_type'   => 'book',
 		] );
+		\WP_Mock::userFunction( 'get_post_types' )->andReturn( array( 'book' ) );
 		\WP_Mock::userFunction( 'get_post' )->with( 5 )->andReturn( $post );
 
 		$type_object      = new \stdClass();
@@ -419,6 +420,7 @@ class PostEditorGuardTest extends TestCase {
 			'post_status' => 'archive',
 			'post_type'   => 'book',
 		] );
+		\WP_Mock::userFunction( 'get_post_types' )->andReturn( array( 'book' ) );
 		\WP_Mock::userFunction( 'get_post' )->with( 5 )->andReturn( $post );
 		\WP_Mock::userFunction( 'get_post_type_object' )->with( 'book' )->andReturn( null );
 
@@ -441,6 +443,7 @@ class PostEditorGuardTest extends TestCase {
 			'post_status' => 'archive',
 			'post_type'   => 'book',
 		] );
+		\WP_Mock::userFunction( 'get_post_types' )->andReturn( array( 'book' ) );
 		\WP_Mock::userFunction( 'get_post' )->with( 5 )->andReturn( $post );
 
 		$type_object      = new \stdClass();
@@ -515,6 +518,7 @@ class PostEditorGuardTest extends TestCase {
 			'post_status' => 'archive',
 			'post_type'   => 'book',
 		] );
+		\WP_Mock::userFunction( 'get_post_types' )->andReturn( array( 'book' ) );
 		\WP_Mock::userFunction( 'get_post' )->with( 5 )->andReturn( $post );
 
 		$type_object      = new \stdClass();
@@ -524,5 +528,136 @@ class PostEditorGuardTest extends TestCase {
 		$untouched = $this->guard->deny_editing_archived( array( 'delete_book' ), 'delete_book', 7, array( 5 ) );
 
 		$this->assertSame( array( 'delete_book' ), $untouched );
+	}
+
+	/**
+	 * Core passes a `WP_Block_Editor_Context` for `edit_block_binding`. It
+	 * names no post, so it must reach neither get_post() nor an int cast.
+	 *
+	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
+	 */
+	public function test_deny_editing_archived_ignores_an_object_that_is_not_a_post() {
+		\WP_Mock::userFunction( 'get_post' )->never();
+
+		$caps = $this->guard->deny_editing_archived( array( 'edit_posts' ), 'edit_block_binding', 7, array( new \stdClass() ) );
+
+		$this->assertSame( array( 'edit_posts' ), $caps );
+	}
+
+	/**
+	 * Callers may pass the post object itself, as core's own meta caps allow.
+	 *
+	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
+	 */
+	public function test_deny_editing_archived_accepts_a_post_object() {
+		$post = new \WP_Post( array( 'ID' => 5, 'post_status' => 'archive', 'post_type' => 'post' ) );
+		\WP_Mock::userFunction( 'get_post' )->with( $post )->andReturn( $post );
+
+		$caps = $this->guard->deny_editing_archived( array( 'edit_posts' ), 'edit_post', 7, array( $post ) );
+
+		$this->assertSame( array( 'edit_posts', 'do_not_allow' ), $caps );
+	}
+
+	/**
+	 * Core maps `edit_comment` through `edit_post` on the comment's post, so
+	 * the caps arrive carrying this guard's own deny. It is lifted: read-only
+	 * covers the post, not the moderation of its comments.
+	 *
+	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
+	 */
+	public function test_comments_on_an_archived_post_stay_editable() {
+		$this->stub_comment_on_post( 'archive' );
+
+		$caps = $this->guard->deny_editing_archived( array( 'edit_others_posts', 'do_not_allow' ), 'edit_comment', 7, array( 31 ) );
+
+		$this->assertSame( array( 'edit_others_posts' ), $caps );
+	}
+
+	/**
+	 * Only the guard's own deny is lifted; one added by core or another
+	 * plugin stays.
+	 *
+	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
+	 */
+	public function test_comment_deny_from_elsewhere_is_kept() {
+		$this->stub_comment_on_post( 'archive' );
+
+		$caps = $this->guard->deny_editing_archived( array( 'do_not_allow', 'do_not_allow' ), 'edit_comment', 7, array( 31 ) );
+
+		$this->assertSame( array( 'do_not_allow' ), $caps );
+	}
+
+	/**
+	 * On a post that is not archived the guard added no deny, so it lifts none.
+	 *
+	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
+	 */
+	public function test_comment_deny_on_a_non_archived_post_is_kept() {
+		$this->stub_comment_on_post( 'publish' );
+
+		$caps = $this->guard->deny_editing_archived( array( 'do_not_allow' ), 'edit_comment', 7, array( 31 ) );
+
+		$this->assertSame( array( 'do_not_allow' ), $caps );
+	}
+
+	/**
+	 * Comment 31 on post 5, which user 9 wrote and which has the given status.
+	 *
+	 * @param string $status Status of the comment's post.
+	 */
+	private function stub_comment_on_post( string $status ): void {
+		$comment                  = new \stdClass();
+		$comment->comment_post_ID = '5';
+		\WP_Mock::userFunction( 'get_comment' )->with( 31 )->andReturn( $comment );
+		\WP_Mock::userFunction( 'get_post' )->with( 5 )->andReturn(
+			new \WP_Post( array( 'ID' => 5, 'post_status' => $status, 'post_type' => 'post', 'post_author' => '9' ) )
+		);
+	}
+
+	/**
+	 * In the admin the archived status is neither public nor private, so core
+	 * answers `read_post` for anyone but the author by asking `edit_post`. The
+	 * guard's deny is lifted there too: reading is not editing, and the
+	 * Comments screen lists a comment only to users who can read its post.
+	 *
+	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
+	 */
+	public function test_reading_an_archived_post_is_not_denied_in_the_admin() {
+		$this->stub_comment_on_post( 'archive' );
+		\WP_Mock::userFunction( 'get_post_status_object' )->with( 'archive' )->andReturn(
+			(object) array( 'public' => false, 'private' => false )
+		);
+
+		$caps = $this->guard->deny_editing_archived( array( 'edit_others_posts', 'do_not_allow' ), 'read_post', 7, array( 5 ) );
+
+		$this->assertSame( array( 'edit_others_posts' ), $caps );
+	}
+
+	/**
+	 * Where core settles `read_post` without asking `edit_post`, a deny is
+	 * someone else's and stays.
+	 *
+	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
+	 * @dataProvider own_read_rule_provider
+	 *
+	 * @param array<string, bool> $status  Flags of the registered archived status.
+	 * @param int                 $user_id User being checked.
+	 */
+	public function test_read_deny_from_elsewhere_is_kept( array $status, int $user_id ) {
+		$this->stub_comment_on_post( 'archive' );
+		\WP_Mock::userFunction( 'get_post_status_object' )->with( 'archive' )->andReturn( (object) $status );
+
+		$caps = $this->guard->deny_editing_archived( array( 'do_not_allow' ), 'read_post', $user_id, array( 5 ) );
+
+		$this->assertSame( array( 'do_not_allow' ), $caps );
+	}
+
+	/**
+	 * @return iterable<string, array{0: array<string, bool>, 1: int}>
+	 */
+	public function own_read_rule_provider(): iterable {
+		yield 'private status' => array( array( 'public' => false, 'private' => true ), 7 );
+		yield 'public status'  => array( array( 'public' => true, 'private' => false ), 7 );
+		yield 'own post'       => array( array( 'public' => false, 'private' => false ), 9 );
 	}
 }

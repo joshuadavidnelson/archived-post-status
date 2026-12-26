@@ -340,6 +340,22 @@ class ArchiveColumnTest extends TestCase {
 	}
 
 	/**
+	 * 0.3.x recorded no archive meta at all, so a post archived there has
+	 * none. Its cell still reads "Archived" rather than sitting empty.
+	 *
+	 * @covers ArchivedPostStatus\Admin\ArchiveColumn::render_cell
+	 */
+	public function test_render_cell_emits_plain_archived_text_for_archived_post_without_meta() {
+		\WP_Mock::userFunction( 'get_post_meta' )->andReturn( '' );
+		\WP_Mock::userFunction( 'get_post_status' )->with( 42 )->andReturn( 'archive' );
+
+		ob_start();
+		$this->column->render_cell( 'aps_archived', 42 );
+
+		$this->assertSame( '<span>Archived</span>', ob_get_clean() );
+	}
+
+	/**
 	 * Legacy archives (archive_date / archive_user are 0) render the simple
 	 * 'Archived' string — no rich form with name / date.
 	 *

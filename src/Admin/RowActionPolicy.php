@@ -47,13 +47,14 @@ final class RowActionPolicy {
 	 *
 	 * Branch contract:
 	 *
-	 *   1. Unsupported post type → return `$actions` unchanged.
-	 *   2. Archivable status + can-archive → append an `archive` entry.
-	 *   3. Status === resolved archive slug + can-unarchive →
+	 *   1. Supported post type + archivable status + can-archive → append an
+	 *      `archive` entry.
+	 *   2. Status === resolved archive slug + can-unarchive, whatever the post
+	 *      type →
 	 *      - drop `edit` and `inline hide-if-no-js` while the post is read-only,
 	 *      - drop `view` if the user can NOT view archived content,
 	 *      - append an `unarchive` entry.
-	 *   4. Otherwise → return `$actions` unchanged.
+	 *   3. Otherwise → return `$actions` unchanged.
 	 *
 	 * @since 0.4.0
 	 *
@@ -64,14 +65,11 @@ final class RowActionPolicy {
 	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical vocabulary lookups.
 	 */
 	public static function for_post( \WP_Post $post, array $actions ): array {
-		if ( ! aps_is_supported_post_type( $post->post_type ) ) {
-			return $actions;
-		}
-
 		$archive_cap   = ArchiveAction::Archive->capability_function();
 		$unarchive_cap = ArchiveAction::Unarchive->capability_function();
 
-		if ( ArchivableStatuses::includes( (string) $post->post_status )
+		if ( aps_is_supported_post_type( $post->post_type )
+			&& ArchivableStatuses::includes( (string) $post->post_status )
 			&& $archive_cap( $post->ID ) ) {
 
 			$actions[ ArchiveAction::Archive->value ] = sprintf(

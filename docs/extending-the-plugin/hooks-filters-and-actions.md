@@ -75,7 +75,8 @@ Filters the label that appears in archived post titles on the frontend.
 * `int $post_id` - The post ID
 * `string $title` - The post title
 
-**Returns:** `string`
+**Returns:** `string`. The HTML allowed in post content is allowed here too, for example a
+`<span>` to style the label.
 
 **Example:**
 
@@ -260,7 +261,17 @@ the post's author, and its `edit_others_posts` capability otherwise. So authors 
 archive and unarchive their own content, while acting on someone else's content
 requires `edit_others_posts`.
 
-Whatever a filter returns replaces the default outright.
+Changing what is published takes more, for authors and everyone else:
+
+* Archiving a published or scheduled post requires `edit_published_posts`.
+* Unarchiving a post back to published, scheduled, or private requires `publish_posts`.
+  The status that counts is the one the post would be restored to, after
+  `aps_unarchive_post_status`.
+
+So a contributor can archive and unarchive their own drafts, but cannot take down a live
+post or put one back.
+
+A capability your filter returns in place of the default replaces all of these checks.
 
 #### **`aps_default_read_capability`**
 
@@ -293,7 +304,7 @@ Filters the capability required to archive content.
 
 **Parameters:**
 
-* `string $capability` - The capability name (default: the post type's "edit\_posts" for the post's own author, "edit\_others\_posts" otherwise)
+* `string $capability` - The capability name (default: the post type's "edit\_posts" for the post's own author, or "edit\_published\_posts" when the post is published or scheduled; "edit\_others\_posts" for anyone else)
 * `int $post_id` - The post ID
 
 **Returns:** `string`
@@ -306,7 +317,7 @@ Filters the capability required to unarchive content.
 
 **Parameters:**
 
-* `string $capability` - The capability name (default: the post type's "edit\_posts" for the post's own author, "edit\_others\_posts" otherwise)
+* `string $capability` - The capability name (default: the post type's "edit\_posts" for the post's own author, or "publish\_posts" when it would be restored to published, scheduled, or private; "edit\_others\_posts" for anyone else)
 * `int $post_id` - The post ID
 
 **Returns:** `string`

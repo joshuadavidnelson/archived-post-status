@@ -16,6 +16,7 @@
  */
 
 use ArchivedPostStatus\Archive\ArchiveCapability;
+use ArchivedPostStatus\Archive\ArchiveMeta;
 
 /**
  * @since 0.4.0
@@ -179,6 +180,7 @@ class ArchiveCapabilityTest extends TestCase {
 			array(
 				'ID'          => 5,
 				'post_type'   => 'book',
+				'post_status' => 'draft',
 				'post_author' => $author_id,
 			)
 		);
@@ -284,6 +286,7 @@ class ArchiveCapabilityTest extends TestCase {
 			array(
 				'ID'          => 5,
 				'post_type'   => 'book',
+				'post_status' => 'draft',
 				'post_author' => 7,
 			)
 		);
@@ -334,5 +337,155 @@ class ArchiveCapabilityTest extends TestCase {
 
 		$this->assertTrue( ArchiveCapability::can_unarchive( 5 ) );
 		$this->assertSame( 'edit_books', $received_capability );
+	}
+
+	/**
+	 * Archiving a live post unpublishes it, so its author needs the capability
+	 * core asks for to edit a published post.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ArchiveCapability::can_archive
+	 * @dataProvider archive_primitive_provider
+	 *
+	 * @param string $status    The post's status.
+	 * @param string $primitive The capability its author needs.
+	 */
+	public function test_can_archive_own_post_depends_on_its_status( string $status, string $primitive ) {
+		$this->stub_book( 7, $status );
+		$this->grant( array( $primitive ) );
+		$this->assertTrue( ArchiveCapability::can_archive( 5 ) );
+	}
+
+	/**
+	 * @covers ArchivedPostStatus\Archive\ArchiveCapability::can_archive
+	 */
+	public function test_contributor_cannot_archive_own_live_post() {
+		$this->stub_book( 7, 'publish' );
+		$this->grant( array( 'edit_books' ) );
+
+		$this->assertFalse( ArchiveCapability::can_archive( 5 ) );
+	}
+
+	/**
+	 * @return iterable<string, array{0: string, 1: string}>
+	 */
+	public function archive_primitive_provider(): iterable {
+		yield 'publish' => array( 'publish', 'edit_published_books' );
+		yield 'future'  => array( 'future', 'edit_published_books' );
+		yield 'draft'   => array( 'draft', 'edit_books' );
+		yield 'pending' => array( 'pending', 'edit_books' );
+	}
+
+	/**
+	 * Restoring a post to a live status publishes it, so its author needs the
+	 * post type's publish capability.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ArchiveCapability::can_unarchive
+	 * @dataProvider unarchive_provider
+	 *
+	 * @param string $restored_status Status recorded when the post was archived.
+	 * @param bool   $allowed         Whether an author without the publish capability may restore it.
+	 */
+	public function test_can_unarchive_own_post_without_publish_capability( string $restored_status, bool $allowed ) {
+		$this->stub_book( 7, 'archive', $restored_status );
+		$this->grant( array( 'edit_books' ) );
+
+		$this->assertSame( $allowed, ArchiveCapability::can_unarchive( 5 ) );
+	}
+
+	/**
+	 * @return iterable<string, array{0: string, 1: bool}>
+	 */
+	public function unarchive_provider(): iterable {
+		yield 'publish'               => array( 'publish', false );
+		yield 'future'                => array( 'future', false );
+		yield 'private'               => array( 'private', false );
+		yield 'draft'                 => array( 'draft', true );
+		yield 'pending'               => array( 'pending', true );
+		yield 'no meta, goes to draft' => array( '', true );
+	}
+
+	/**
+	 * The status a site's filter restores to is the one that counts.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ArchiveCapability::can_unarchive
+	 */
+	public function test_can_unarchive_follows_the_filtered_restore_status() {
+		$this->stub_book( 7, 'archive', 'draft' );
+		$this->grant( array( 'edit_books' ) );
+		\WP_Mock::onFilter( 'aps_unarchive_post_status' )->with( 'draft', 5, 'draft' )->reply( 'publish' );
+
+		$this->assertFalse( ArchiveCapability::can_unarchive( 5 ) );
+	}
+
+	/**
+	 * A role that edits others' drafts but not their published posts can
+	 * neither take a live post down nor put one back.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ArchiveCapability::can_archive
+	 * @covers ArchivedPostStatus\Archive\ArchiveCapability::can_unarchive
+	 */
+	public function test_editing_others_posts_alone_does_not_reach_live_posts() {
+		$this->stub_book( 9, 'publish', 'publish' );
+		$this->grant( array( 'edit_books', 'edit_others_books' ) );
+
+		$this->assertFalse( ArchiveCapability::can_archive( 5 ) );
+		$this->assertFalse( ArchiveCapability::can_unarchive( 5 ) );
+	}
+
+	/**
+	 * A capability returned from the filter replaces every default check.
+	 *
+	 * @covers ArchivedPostStatus\Archive\ArchiveCapability::can_unarchive
+	 */
+	public function test_filtered_capability_replaces_the_live_post_check() {
+		$this->stub_book( 7, 'archive', 'publish' );
+		$this->grant( array( 'edit_books' ) );
+		\WP_Mock::onFilter( 'aps_default_unarchive_capability' )->with( 'publish_books', 5 )->reply( 'edit_books' );
+
+		$this->assertTrue( ArchiveCapability::can_unarchive( 5 ) );
+	}
+
+	/**
+	 * Post 5, a book, seen by user 7.
+	 *
+	 * @param int    $author_id       The post's author.
+	 * @param string $status          The post's status.
+	 * @param string $previous_status Status recorded in the archive meta; '' for none.
+	 */
+	private function stub_book( int $author_id, string $status, string $previous_status = '' ): void {
+		$post = $this->createMockPost(
+			array(
+				'ID'          => 5,
+				'post_type'   => 'book',
+				'post_status' => $status,
+				'post_author' => $author_id,
+			)
+		);
+		\WP_Mock::userFunction( 'get_post' )->with( 5 )->andReturn( $post );
+		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 7 );
+		\WP_Mock::userFunction( 'get_post_meta' )->andReturnUsing(
+			static fn( $post_id, $key ) => ArchiveMeta::META_PREVIOUS_STATUS === $key ? $previous_status : ''
+		);
+		\WP_Mock::userFunction( 'get_post_type_object' )->with( 'book' )->andReturn(
+			(object) array(
+				'cap' => (object) array(
+					'edit_posts'           => 'edit_books',
+					'edit_others_posts'    => 'edit_others_books',
+					'edit_published_posts' => 'edit_published_books',
+					'publish_posts'        => 'publish_books',
+				),
+			)
+		);
+	}
+
+	/**
+	 * Give the current user exactly these capabilities.
+	 *
+	 * @param string[] $granted Capabilities the user holds.
+	 */
+	private function grant( array $granted ): void {
+		\WP_Mock::userFunction( 'current_user_can' )->andReturnUsing(
+			static fn( $capability ) => in_array( $capability, $granted, true )
+		);
 	}
 }

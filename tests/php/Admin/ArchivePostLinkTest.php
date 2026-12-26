@@ -180,4 +180,26 @@ class ArchivePostLinkTest extends TestCase {
 
 		$this->assertSame( 'archive-42', $captured_key );
 	}
+
+	/**
+	 * An archived post can always be linked to its unarchive action, even when
+	 * its type cannot be archived.
+	 *
+	 * @covers ArchivedPostStatus\Admin\ArchivePostLink::build
+	 */
+	public function test_build_returns_unarchive_link_for_unsupported_post_type() {
+		$post = $this->createMockPost( array( 'ID' => 42, 'post_type' => 'internal_doc', 'post_status' => 'archive' ) );
+
+		\WP_Mock::userFunction( 'get_post' )->andReturn( $post );
+		\WP_Mock::userFunction( 'get_post_type_object' )->with( 'internal_doc' )->andReturn(
+			(object) array( '_edit_link' => 'post.php?post=%d' )
+		);
+		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->with( 'internal_doc' )->andReturn( false );
+		\WP_Mock::userFunction( 'admin_url' )->andReturnArg( 0 );
+		\WP_Mock::userFunction( 'add_query_arg' )->andReturnUsing( static fn( $key, $value, $url ) => "{$url}&{$key}={$value}" );
+		\WP_Mock::userFunction( 'wp_nonce_url' )->andReturnArg( 0 );
+		\WP_Mock::userFunction( 'esc_url' )->andReturnArg( 0 );
+
+		$this->assertSame( 'post.php?post=42&action=unarchive', ArchivePostLink::build( $post, ArchiveAction::Unarchive ) );
+	}
 }

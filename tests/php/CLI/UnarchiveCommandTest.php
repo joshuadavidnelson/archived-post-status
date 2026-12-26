@@ -197,5 +197,20 @@ namespace {
 			$this->assertFalse( $result->is_success );
 			$this->assertStringContainsString( 'locked', $result->message );
 		}
+
+		/**
+		 * An archived post is unarchived whatever its type.
+		 *
+		 * @covers ArchivedPostStatus\CLI\UnarchiveCommand::validate
+		 */
+		public function test_unarchives_an_archived_post_of_an_unsupported_type() {
+			\WP_Mock::userFunction( 'get_post_type' )->with( 42 )->andReturn( 'internal_doc' );
+			\WP_Mock::userFunction( 'aps_is_supported_post_type' )->with( 'internal_doc' )->andReturn( false );
+			\WP_Mock::userFunction( 'is_user_logged_in' )->andReturn( false );
+			\WP_Mock::userFunction( 'get_post_status' )->with( 42 )->andReturn( 'archive' );
+			\WP_Mock::userFunction( 'aps_unarchive_post' )->once()->with( 42 )->andReturn( new \WP_Post( array( 'ID' => 42 ) ) );
+
+			$this->assertTrue( $this->cmd->run( 42, array() )->is_success );
+		}
 	}
 }

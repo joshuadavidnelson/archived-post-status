@@ -18,6 +18,9 @@ The plugin builds the list in three steps:
 was not explicitly excluded, including non-public ones. 0.4.0 starts from public post
 types only. If you were archiving a non-public post type, add it back with
 `aps_supported_post_types` as shown below.
+
+Posts of an unsupported type that are already archived are never stuck. They stay
+editable, and the "Unarchive" row action and `wp post unarchive` work on them.
 {% endhint %}
 
 ### Add a post type
@@ -91,7 +94,8 @@ correctly returns `false` for it now. See [PHP Functions](functions.md).
 If your post type registers its own `capability_type`, WordPress uses that type's own
 capabilities instead of the generic post ones. The plugin follows suit. For a post type
 registered with `'capability_type' => 'book'`, the archive and unarchive checks resolve to
-`edit_books` and `edit_others_books` rather than `edit_posts` and `edit_others_posts`.
+`edit_books` and `edit_others_books` rather than `edit_posts` and `edit_others_posts`,
+and likewise to `edit_published_books` and `publish_books`.
 
 So when granting a role access to archive that post type, grant the post type's own
 capabilities. You can override the check entirely with `aps_default_archive_capability`
@@ -100,7 +104,7 @@ and `aps_default_unarchive_capability`. See
 
 ### A note on timing
 
-The supported list is calculated once per request and then cached. Register your post
-types and add these filters on `init` as usual, and everything resolves correctly. If
-you register a post type unusually late, after the plugin has already read the list, it
-will not be picked up until the next request.
+The supported list is cached once WordPress has fully loaded (the `wp_loaded` action).
+Register your post types and add these filters on `init` as usual, from a plugin or a
+theme, and everything resolves correctly. A post type registered after `wp_loaded` will
+not be picked up.

@@ -95,6 +95,7 @@ class UnarchiveStatusFilterTest extends TestCase {
 		// Capability gate: the handler routes the
 		// outer gate through `aps_current_user_can_unarchive()` with no post
 		// id, which delegates to `current_user_can( 'edit_others_posts', 0 )`.
+		$this->grantLivePostCapabilities();
 		\WP_Mock::userFunction( 'current_user_can' )
 			->with( 'edit_others_posts', 0 )
 			->andReturn( true );
@@ -190,6 +191,7 @@ class UnarchiveStatusFilterTest extends TestCase {
 		// Capability gate: the handler routes the
 		// outer gate through `aps_current_user_can_unarchive()` with no post
 		// id, which delegates to `current_user_can( 'edit_others_posts', 0 )`.
+		$this->grantLivePostCapabilities();
 		\WP_Mock::userFunction( 'current_user_can' )
 			->with( 'edit_others_posts', 0 )
 			->andReturn( true );

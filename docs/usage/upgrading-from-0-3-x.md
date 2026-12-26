@@ -45,7 +45,9 @@ Quick Edit links.
 **Only public post types can be archived.** 0.3.x allowed the Archived status on any post
 type that was not explicitly excluded, including non-public ones. If you were archiving a
 non-public post type, add it back with the `aps_supported_post_types` filter. See
-[Custom Post Type Support](../extending-the-plugin/custom-post-type-support.md).
+[Custom Post Type Support](../extending-the-plugin/custom-post-type-support.md). Posts of
+such a type that are already archived stay editable, and you can unarchive them from the
+posts list.
 
 **Unarchiving now restores comments and pings.** Archiving closes both, and unarchiving
 puts them back the way they were.

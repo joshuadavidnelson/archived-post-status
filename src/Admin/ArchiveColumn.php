@@ -194,8 +194,15 @@ final class ArchiveColumn implements HookableInterface {
 		}
 
 		$meta = ArchiveMeta::for_post( $post_id );
+
 		if ( null === $meta ) {
-			return;
+			// A multi-status view lists posts that are not archived.
+			if ( PostStatusValue::resolved_slug() !== get_post_status( $post_id ) ) {
+				return;
+			}
+
+			// Archived without metadata: on 0.3.x, or by a direct status write.
+			$meta = new ArchiveMeta( '', 0, 0, 'closed', 'closed' );
 		}
 
 		// ArchiveColumnCellRenderer::render() already escapes its return value

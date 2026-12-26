@@ -64,16 +64,19 @@ final class PostEditorGuard implements HookableInterface {
 	 * type primitives rather than `edit_post`, so this deny cannot lock a post
 	 * out of being unarchived or hide it from its own author.
 	 *
+	 * Core answers some other capabilities by asking `edit_post`, so the deny
+	 * also reaches reading an archived post in the admin and moderating its
+	 * comments. It is lifted there: read-only covers editing the post.
+	 *
 	 * @since 0.4.0
 	 * @param array<int, string> $caps    Primitive capabilities required.
 	 * @param string             $cap     The meta capability being mapped.
 	 * @param int                $user_id The user ID being checked.
-	 * @param array<int, mixed>  $args    Context arguments; [0] is the post ID.
+	 * @param array<int, mixed>  $args    Context arguments; for post capabilities
+	 *                                    [0] is the post ID or object.
 	 * @return array<int, string>
 	 *
 	 * @SuppressWarnings("PHPMD.StaticAccess") -- read-only policy and primitive lookups.
-	 * @SuppressWarnings("PHPMD.UnusedFormalParameter") -- $user_id is fixed by the
-	 * map_meta_cap filter signature; the deny applies to every user identically.
 	 */
 	public function deny_editing_archived( array $caps, string $cap, int $user_id, array $args ): array {
 		// map_meta_cap runs on every current_user_can() call that carries an
@@ -83,7 +86,13 @@ final class PostEditorGuard implements HookableInterface {
 			return $caps;
 		}
 
-		$post = get_post( (int) $args[0] );
+		if ( 'edit_comment' === $cap || 'read_post' === $cap ) {
+			$post = $this->post_denied_in_nested_check( $cap, $user_id, $args[0] );
+
+			return $post && ReadOnlyPolicy::applies_to( $post ) ? $this->without_own_deny( $caps ) : $caps;
+		}
+
+		$post = $this->resolve_post( $args[0] );
 		if ( ! $post || ! ReadOnlyPolicy::applies_to( $post ) ) {
 			return $caps;
 		}
@@ -95,6 +104,73 @@ final class PostEditorGuard implements HookableInterface {
 		$caps[] = 'do_not_allow';
 
 		return $caps;
+	}
+
+	/**
+	 * The archived post whose nested `edit_post` check put this guard's deny
+	 * into another capability's answer, or null when none did.
+	 *
+	 * Core answers `edit_comment` by asking `edit_post` on the comment's post,
+	 * and `read_post` the same way when the post's status is neither public nor
+	 * private and the user is not its author.
+	 *
+	 * @since 0.4.0
+	 * @param string $cap     The meta capability being mapped.
+	 * @param int    $user_id The user ID being checked.
+	 * @param mixed  $arg     First argument of the capability check.
+	 * @return \WP_Post|null
+	 */
+	private function post_denied_in_nested_check( string $cap, int $user_id, $arg ): ?\WP_Post {
+		if ( 'edit_comment' === $cap ) {
+			$comment = get_comment( $arg );
+
+			return $comment ? $this->resolve_post( $comment->comment_post_ID ) : null;
+		}
+
+		$post   = 'read_post' === $cap ? $this->resolve_post( $arg ) : null;
+		$status = $post ? get_post_status_object( $post->post_status ) : null;
+
+		if ( ! $status || $status->public || $status->private || (int) $post->post_author === $user_id ) {
+			return null;
+		}
+
+		return $post;
+	}
+
+	/**
+	 * Remove one `do_not_allow`, the one this guard appended. Any other, from
+	 * core or another plugin, stays.
+	 *
+	 * @since 0.4.0
+	 * @param array<int, string> $caps Primitive capabilities required.
+	 * @return array<int, string>
+	 */
+	private function without_own_deny( array $caps ): array {
+		$own_deny = array_search( 'do_not_allow', $caps, true );
+		if ( false !== $own_deny ) {
+			unset( $caps[ $own_deny ] );
+		}
+
+		return array_values( $caps );
+	}
+
+	/**
+	 * The post a capability check names, or null when its argument is not a
+	 * post ID or object.
+	 *
+	 * Some capabilities carry another kind of object: core passes a
+	 * `WP_Block_Editor_Context` with `edit_block_binding`.
+	 *
+	 * @since 0.4.0
+	 * @param mixed $arg First argument of the capability check.
+	 * @return \WP_Post|null
+	 */
+	private function resolve_post( $arg ): ?\WP_Post {
+		if ( $arg instanceof \WP_Post ) {
+			return $arg;
+		}
+
+		return is_numeric( $arg ) ? get_post( (int) $arg ) : null;
 	}
 
 	/**

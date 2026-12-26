@@ -20,7 +20,7 @@ export const AUTH_DIR = path.join( __dirname, '..', '..', '..', 'playwright', '.
  * `admin` already exists in a stock wp-env install; the rest are created by
  * `auth.setup.ts`.
  */
-export const ROLES = [ 'administrator', 'editor', 'author', 'subscriber' ] as const;
+export const ROLES = [ 'administrator', 'editor', 'author', 'contributor', 'subscriber' ] as const;
 
 export type Role = ( typeof ROLES )[ number ];
 
@@ -43,6 +43,11 @@ export const ROLE_USERS: Record<
 		username: 'aps_author',
 		email: 'aps_author@example.com',
 		password: 'aps-author-password',
+	},
+	contributor: {
+		username: 'aps_contributor',
+		email: 'aps_contributor@example.com',
+		password: 'aps-contributor-password',
 	},
 	subscriber: {
 		username: 'aps_subscriber',

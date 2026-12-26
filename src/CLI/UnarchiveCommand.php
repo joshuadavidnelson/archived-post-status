@@ -17,7 +17,8 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 /**
  * Validation pipeline for the unarchive command.
  *
- * Gate order: supported-post-type → capability → lock → not-in-archive.
+ * Gate order: supported-post-type (skipped for an archived post, so none gets
+ * stuck) → capability → lock → not-in-archive.
  *
  * @since 0.4.0
  */
@@ -49,7 +50,9 @@ final class UnarchiveCommand extends Command {
 	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical filterable slug accessor.
 	 */
 	protected function validate( int $post_id, array $assoc_args ): ?CliResult {
-		$pt_error = $this->ensure_supported_post_type( $post_id );
+		$is_archived = PostStatusValue::resolved_slug() === get_post_status( $post_id );
+
+		$pt_error = $is_archived ? null : $this->ensure_supported_post_type( $post_id );
 		if ( $pt_error instanceof CliResult ) {
 			return $pt_error;
 		}
@@ -64,7 +67,7 @@ final class UnarchiveCommand extends Command {
 			return $lock_error;
 		}
 
-		if ( PostStatusValue::resolved_slug() !== get_post_status( $post_id ) ) {
+		if ( ! $is_archived ) {
 			return new CliResult(
 				false,
 				"Post {$post_id} cannot be unarchived because it is not in the archive."

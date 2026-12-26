@@ -2,7 +2,7 @@
 
 Guidance for coding agents working on Archived Post Status, a WordPress plugin that adds an
 `archive` post status: content that stays viewable to some users but is no longer edited.
-The floor is PHP 8.1 and WordPress 5.9. Composer and npm are development tools only; nothing
+The floor is PHP 8.2 and WordPress 6.1. Composer and npm are development tools only; nothing
 under `vendor/` or `node_modules/` ships.
 
 ## Architecture
@@ -41,12 +41,16 @@ Do not revisit these without a reason that addresses the failure each one preven
    `edit_others_posts` covers others'. Defaults resolve through post-type primitives
    (`$pto->cap->edit_posts`, `edit_others_posts`) via `PostTypeCapabilityPrimitive`, never the
    `edit_post` meta cap, because the read-only deny below would otherwise block unarchiving.
+   Archiving a published or scheduled post also needs `edit_published_posts`, and restoring to
+   published, scheduled, or private needs `publish_posts`; without that a contributor could
+   take posts down and publish them.
 2. **Read-only is a server-side `map_meta_cap` deny.** `PostEditorGuard::deny_editing_archived()`
    denies `edit_post` on archived posts while read-only applies; core then drops the title link,
    Edit, and Quick Edit itself. It bails on the mode before calling `get_post()`, because the
-   filter runs on every capability check that carries an argument.
-3. **`ReadOnlyPolicy::applies_to( $post )` is the single per-post read-only question** (mode on
-   and post archived). The deny, the `load-post.php` guard, and the row actions ask it; none of
+   filter runs on every capability check that carries an argument. Core answers `edit_comment`,
+   and `read_post` in the admin, by asking `edit_post`, so the deny is lifted from those two.
+3. **`ReadOnlyPolicy::applies_to( $post )` is the single per-post read-only question** (mode on,
+   post archived, and post type supported). The deny, the `load-post.php` guard, and the row actions ask it; none of
    them combines the mode and the status itself. With read-only off, archived rows keep Edit and
    Quick Edit and the editor opens.
 4. **The editor guard is non-disclosing.** A user who cannot view the post gets core's own
@@ -77,6 +81,10 @@ Do not revisit these without a reason that addresses the failure each one preven
     and `skipped` and renders its own notice for `locked`.
 12. **`aps_enable_archive_meta` gates every consumer of archive meta:** the listener and the
     Archived column and sort. It is read once per `Plugin::hookables()` call on `plugins_loaded`.
+
+13. **Only archiving needs a supported post type.** Unarchiving works on any archived post, and
+    an archived post of an unsupported type is not locked: 0.3.x archived non-public types, and
+    those posts must stay reachable.
 
 ## Accepted limitations
 
@@ -114,15 +122,16 @@ npm run test:e2e:cli          # tests/e2e/cli/run.sh, drives real wp commands
 
 - `readme.txt` is CRLF. Edit it byte-wise and confirm `file readme.txt` still reports CRLF.
   `changelog.md`, `readme.md`, and `docs/` are LF.
-- Lint `src/` with a PHP 8.1 binary. `Enum::Case->value` inside a `const` fatals on 8.1, and
-  neither phpstan nor a newer `composer lint` catches it. Use a method instead of a constant.
+- Lint `src/` with a PHP 8.2 binary, the floor. A newer `composer lint` accepts syntax that 8.2
+  fatals on.
 - phpmd counts `mixed` parameters as object coupling. For a locked WordPress callback signature,
   use an untyped parameter with `@param mixed`. Its 120-line method cap counts comments inside
   the body, not the method's own docblock.
 - Playwright is serial (`workers: 1`) on one shared wp-env tests site. Fixtures are
   `tests/e2e/fixtures/*.php`, mapped into `wp-content/mu-plugins`. Most are switched on by
-  options; `aps-cpt.php`, `aps-cpt-legacy-caps.php`, and `aps-test-api.php` register their post
-  types and REST routes unconditionally. Do not run Playwright from two processes. On a fresh
+  options; the `aps-cpt*.php` files and `aps-test-api.php` register their post types and REST
+  routes unconditionally. `aps-legacy-release.php` swaps in the unmodified 0.3.13 release kept in
+  `legacy/`, for tests that archive on 0.3.13 and then upgrade. Do not run Playwright from two processes. On a fresh
   site run Playwright before the CLI suite.
 - In a git worktree wp-env mounts the plugin under the folder name; a gitignored
   `.wp-env.override.json` maps it to `archived-post-status`.

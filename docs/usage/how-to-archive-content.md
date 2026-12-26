@@ -56,6 +56,8 @@ In version 0.4.0 this functionality was replaced with the inline and bulk action
 2. Click the "Archive" button in the Summary panel.
 3. Confirm the action in the dialog that appears.
 
+The button appears once the post has been saved.
+
 <figure><img src="../.gitbook/assets/screenshot-3.png" alt=""><figcaption><p>In the block editor, the archive button appears in the post settings bar, below the "Author" select field and above the "trash" button</p></figcaption></figure>
 
 #### Classic Editor

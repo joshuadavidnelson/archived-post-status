@@ -201,4 +201,26 @@ class SupportedPostTypesTest extends TestCase {
 		$this->assertTrue( SupportedPostTypes::includes( 'post' ) );
 		$this->assertFalse( SupportedPostTypes::includes( 'attachment' ) );
 	}
+
+	/**
+	 * A list built before `wp_loaded` is not kept: a post type registered
+	 * later in the request, as a theme's is, must still join it.
+	 *
+	 * @covers ArchivedPostStatus\Status\SupportedPostTypes::all
+	 */
+	public function test_all_picks_up_types_registered_after_an_early_call() {
+		$registered = array( 'post' );
+		\WP_Mock::userFunction( 'did_action' )->with( 'wp_loaded' )->andReturn( 0 );
+		\WP_Mock::userFunction( 'get_post_types' )->andReturnUsing(
+			static function () use ( &$registered ) {
+				return $registered;
+			}
+		);
+
+		$this->assertFalse( SupportedPostTypes::includes( 'portfolio' ) );
+
+		$registered[] = 'portfolio';
+
+		$this->assertTrue( SupportedPostTypes::includes( 'portfolio' ) );
+	}
 }

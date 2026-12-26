@@ -5,6 +5,7 @@ namespace ArchivedPostStatus\Admin;
 // Exit if accessed directly, prevent direct access to this file.
 if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 
+use ArchivedPostStatus\Archive\ArchivableStatuses;
 use ArchivedPostStatus\Archive\ArchiveAction;
 use ArchivedPostStatus\Contracts\HookableInterface;
 use ArchivedPostStatus\Hooks\HookDescriptor;
@@ -36,13 +37,18 @@ final class PostEditor implements HookableInterface {
 	 * Add the archive button to the classic editor submit box.
 	 *
 	 * Gates on post type before capability, so the button never renders for an
-	 * unsupported post type regardless of the capability result.
+	 * unsupported post type regardless of the capability result. A post that
+	 * is not in an archivable status, such as one never saved or one already
+	 * archived, gets no button either.
 	 *
 	 * @since 0.4.0
+	 *
+	 * @SuppressWarnings("PHPMD.StaticAccess") -- canonical archivable-statuses lookup.
 	 */
 	public function post_submitbox_archive_button(): void {
 		$post_id = get_the_ID();
-		if ( ! aps_is_supported_post_type( get_post_type( $post_id ) ) ) {
+		if ( ! aps_is_supported_post_type( get_post_type( $post_id ) )
+			|| ! ArchivableStatuses::includes( (string) get_post_status( $post_id ) ) ) {
 			return;
 		}
 
@@ -87,7 +93,7 @@ final class PostEditor implements HookableInterface {
 		wp_enqueue_script(
 			'aps-block-editor',
 			ARCHIVED_POST_STATUS_URL . 'assets/js/block-editor.js',
-			array( 'wp-element', 'wp-plugins', 'wp-edit-post', 'wp-i18n' ),
+			array( 'wp-data', 'wp-editor', 'wp-element', 'wp-plugins', 'wp-edit-post', 'wp-i18n' ),
 			ARCHIVED_POST_STATUS_VERSION,
 			true
 		);
@@ -108,8 +114,9 @@ final class PostEditor implements HookableInterface {
 			'aps-block-editor',
 			'archivedPostStatus',
 			array(
-				'archiveUrl' => $can_archive ? aps_get_archive_post_link( $post_id ) : false,
-				'canArchive' => $can_archive,
+				'archivableStatuses' => array_values( ArchivableStatuses::all() ),
+				'archiveUrl'         => $can_archive ? aps_get_archive_post_link( $post_id ) : false,
+				'canArchive'         => $can_archive,
 			)
 		);
 	}

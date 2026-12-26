@@ -520,6 +520,20 @@ function get_current_user_id() {
 }
 
 /**
+ * Mock get_post_meta() function.
+ */
+function get_post_meta( $post_id, $key = '', $single = false ) {
+	return $single ? '' : array();
+}
+
+/**
+ * Mock did_action() function. Tests run as if the request were fully loaded.
+ */
+function did_action( $hook_name ) {
+	return 1;
+}
+
+/**
  * Mock remove_action() function.
  */
 function remove_action( $hook_name, $callback, $priority = 10 ) {

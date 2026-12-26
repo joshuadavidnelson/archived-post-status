@@ -41,6 +41,8 @@ export const FIXTURE_TOGGLES = {
 	disableArchiveMeta: 'aps_test_disable_archive_meta_enabled',
 	/** A default-priority `aps_is_read_only` filter: 1 returns false, 2 returns true (0 = off). */
 	readOnlyFilter: 'aps_test_read_only_filter',
+	/** Run the 0.3.13 release in place of the plugin under test. */
+	legacyRelease: 'aps_test_legacy_release_enabled',
 } as const;
 
 export type FixtureToggle =
@@ -59,6 +61,7 @@ const TOGGLE_OFF: Record< FixtureToggle, boolean | number > = {
 	[ FIXTURE_TOGGLES.publicArchive ]: false,
 	[ FIXTURE_TOGGLES.disableArchiveMeta ]: false,
 	[ FIXTURE_TOGGLES.readOnlyFilter ]: 0,
+	[ FIXTURE_TOGGLES.legacyRelease ]: false,
 };
 
 /**

@@ -75,6 +75,7 @@ class BulkActionHandlerTest extends TestCase {
 	public function set_up() {
 		parent::set_up();
 		$this->handler = new BulkActionHandler();
+		$this->grantLivePostCapabilities();
 	}
 
 	/**
@@ -615,7 +616,7 @@ class BulkActionHandlerTest extends TestCase {
 			array(
 				'ID'          => 60,
 				'post_type'   => 'book',
-				'post_status' => 'publish',
+				'post_status' => 'draft',
 				'post_author' => 7,
 			)
 		);
@@ -644,7 +645,7 @@ class BulkActionHandlerTest extends TestCase {
 			->with( 60 )->andReturn( false );
 		$this->stubArchivableStatusesBoundary( array( 'publish', 'draft' ) );
 		\WP_Mock::userFunction( 'get_post_status' )
-			->with( 60 )->andReturn( 'publish' );
+			->with( 60 )->andReturn( 'draft' );
 		\WP_Mock::userFunction( 'wp_update_post' )->andReturn( 60 );
 
 		$captured = array();

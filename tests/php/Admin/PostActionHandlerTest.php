@@ -69,6 +69,7 @@ class PostActionHandlerTest extends TestCase {
 		parent::set_up();
 		$this->bulk_handler = new ArchivedPostStatus\Admin\BulkActionHandler();
 		$this->handler      = new ArchivedPostStatus\Admin\PostActionHandler( $this->bulk_handler );
+		$this->grantLivePostCapabilities();
 	}
 
 	/**
@@ -200,7 +201,7 @@ class PostActionHandlerTest extends TestCase {
 		// supported list excludes orphan_cpt.
 		$this->stubSupportedPostTypesBoundary( array( 'post', 'page' ), array( 'post', 'page' ) );
 
-		$post              = new \stdClass();
+		$post              = new \WP_Post();
 		$post->ID          = 51;
 		$post->post_type   = 'orphan_cpt';
 		$post->post_status = 'publish';
@@ -233,7 +234,7 @@ class PostActionHandlerTest extends TestCase {
 			->with( 'edit_others_posts', 52 )
 			->andReturn( true );
 
-		$post              = new \stdClass();
+		$post              = new \WP_Post();
 		$post->ID          = 52;
 		$post->post_type   = 'post';
 		$post->post_status = 'publish';
@@ -272,7 +273,7 @@ class PostActionHandlerTest extends TestCase {
 			->with( 'edit_others_posts', 53 )
 			->andReturn( true );
 
-		$post              = new \stdClass();
+		$post              = new \WP_Post();
 		$post->ID          = 53;
 		$post->post_type   = 'post';
 		$post->post_status = 'trash';
@@ -366,7 +367,7 @@ class PostActionHandlerTest extends TestCase {
 			->with( 'edit_others_posts', 55 )
 			->andReturn( true );
 
-		$post              = new \stdClass();
+		$post              = new \WP_Post();
 		$post->ID          = 55;
 		$post->post_type   = 'post';
 		$post->post_status = 'publish';
@@ -410,7 +411,7 @@ class PostActionHandlerTest extends TestCase {
 			->with( 'edit_others_posts', 56 )
 			->andReturn( true );
 
-		$post              = new \stdClass();
+		$post              = new \WP_Post();
 		$post->ID          = 56;
 		$post->post_type   = 'post';
 		$post->post_status = 'publish';
@@ -456,7 +457,7 @@ class PostActionHandlerTest extends TestCase {
 			->with( 'edit_others_posts', 53 )
 			->andReturn( true );
 
-		$post              = new \stdClass();
+		$post              = new \WP_Post();
 		$post->ID          = 53;
 		$post->post_type   = 'post';
 		$post->post_status = 'publish';
@@ -504,7 +505,7 @@ class PostActionHandlerTest extends TestCase {
 			->with( 'edit_others_posts', 54 )
 			->andReturn( true );
 
-		$post              = new \stdClass();
+		$post              = new \WP_Post();
 		$post->ID          = 54;
 		$post->post_type   = 'post';
 		$post->post_status = 'publish';
@@ -642,7 +643,7 @@ class PostActionHandlerTest extends TestCase {
 			->with( 'edit_others_posts', 63 )
 			->andReturn( true );
 
-		$post              = new \stdClass();
+		$post              = new \WP_Post();
 		$post->ID          = 63;
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
@@ -931,5 +932,25 @@ class PostActionHandlerTest extends TestCase {
 			$captured_url,
 			'add_query_arg must be applied to the URL get_redirect_url() produced'
 		);
+	}
+
+	/**
+	 * The unarchive request is served for a post type that cannot be archived,
+	 * so posts of such a type are never stuck in the archive.
+	 *
+	 * @covers ArchivedPostStatus\Admin\PostActionHandler::post_action_unarchive
+	 */
+	public function test_post_action_unarchive_proceeds_for_unsupported_post_type() {
+		$this->stubSupportedPostTypesBoundary();
+
+		\WP_Mock::userFunction( 'get_post' )->with( 51 )->andReturn(
+			new \WP_Post( array( 'ID' => 51, 'post_type' => 'internal_doc', 'post_status' => 'archive' ) )
+		);
+
+		// Reaching the nonce check is the proof; throwing keeps the test off exit().
+		\WP_Mock::userFunction( 'check_admin_referer' )->once()->andThrow( new \RuntimeException( 'nonce checked' ) );
+		$this->expectExceptionMessage( 'nonce checked' );
+
+		$this->handler->post_action_unarchive( 51 );
 	}
 }

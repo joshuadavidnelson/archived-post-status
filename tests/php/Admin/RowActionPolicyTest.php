@@ -76,7 +76,7 @@ class RowActionPolicyTest extends TestCase {
 				if ( is_object( $arg ) ) {
 					return $arg;
 				}
-				$post              = new \stdClass();
+				$post              = new \WP_Post();
 				$post->ID          = (int) $arg;
 				$post->post_type   = 'post';
 				$post->post_status = 'publish';
@@ -358,7 +358,7 @@ class RowActionPolicyTest extends TestCase {
 			array(
 				'ID'          => $post_id,
 				'post_type'   => 'book',
-				'post_status' => 'publish',
+				'post_status' => 'draft',
 				'post_author' => 7,
 			)
 		);
@@ -413,5 +413,30 @@ class RowActionPolicyTest extends TestCase {
 			"the post type's edit_posts primitive must be consulted for the author's own post"
 		);
 		$this->assertArrayHasKey( 'archive', $result );
+	}
+
+	/**
+	 * An archived post of an unsupported type offers Unarchive and, not being
+	 * read-only, keeps its edit actions.
+	 *
+	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
+	 */
+	public function test_for_post_offers_unarchive_on_archived_post_of_unsupported_type() {
+		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->with( 'internal_doc' )->andReturn( false );
+		\WP_Mock::userFunction( 'aps_current_user_can_unarchive' )->with( 15 )->andReturn( true );
+		\WP_Mock::userFunction( 'aps_current_user_can_view' )->with( 15 )->andReturn( true );
+		\WP_Mock::userFunction( 'aps_get_unarchive_post_link' )->with( 15 )->andReturn( '#unarchive' );
+
+		$post = new \WP_Post( array( 'ID' => 15, 'post_type' => 'internal_doc', 'post_status' => 'archive' ) );
+
+		$result = RowActionPolicy::for_post(
+			$post,
+			array(
+				'edit'                 => 'Edit',
+				'inline hide-if-no-js' => 'Quick Edit',
+			)
+		);
+
+		$this->assertSame( array( 'edit', 'inline hide-if-no-js', 'unarchive' ), array_keys( $result ) );
 	}
 }

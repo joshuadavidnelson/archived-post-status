@@ -87,6 +87,21 @@ export const POST_TYPES: readonly PostTypeUnderTest[] = [
 	{ key: 'book', restBase: 'aps_book', queryArg: 'aps_book', label: 'Book' },
 ];
 
+/**
+ * REST bases the seeding helpers accept.
+ *
+ * `aps_portfolio` (registered as a theme would) and `aps_internal_doc`
+ * (non-public) stay out of {@link POST_TYPES}: each exists for one specific
+ * behaviour, not for the whole suite to iterate.
+ *
+ * @see tests/e2e/fixtures/aps-cpt-theme.php
+ * @see tests/e2e/fixtures/aps-cpt-non-public.php
+ */
+export type RestBase =
+	| PostTypeUnderTest[ 'restBase' ]
+	| 'aps_portfolio'
+	| 'aps_internal_doc';
+
 export interface SeedPayload {
 	title: string;
 	status?: string;
@@ -95,7 +110,7 @@ export interface SeedPayload {
 	ping_status?: 'open' | 'closed';
 	author?: number;
 	password?: string;
-	type?: PostTypeUnderTest[ 'restBase' ];
+	type?: RestBase;
 }
 
 let titleCounter = 0;
@@ -118,7 +133,7 @@ export function uniqueTitle( prefix: string ): string {
  * Create a post over the core REST API, for any post type under test.
  *
  * @param requestUtils Admin request utils.
- * @param payload      Post attributes; `type` accepts any {@link POST_TYPES} REST base.
+ * @param payload      Post attributes; `type` accepts any {@link RestBase}.
  */
 export async function seedPost(
 	requestUtils: RequestUtils,
@@ -149,7 +164,7 @@ export async function seedPost(
 export async function deletePosts(
 	requestUtils: RequestUtils,
 	ids: number[],
-	type: PostTypeUnderTest[ 'restBase' ] = 'posts'
+	type: RestBase = 'posts'
 ): Promise< void > {
 	await Promise.all(
 		ids.map( async ( id ) => {

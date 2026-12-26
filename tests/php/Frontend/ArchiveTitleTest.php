@@ -119,16 +119,16 @@ class ArchiveTitleTest extends TestCase {
 	}
 
 	/**
-	 * filter_title() passes the label and the separator through esc_html()
-	 * and builds the title from esc_html()'s return value, not the raw
-	 * inputs. The mock is pinned per argument and returns a distinguishable
-	 * marker instead of a passthrough, so a change that calls esc_html() but
-	 * discards its result — escaping computed and thrown away — produces a
+	 * filter_title() passes the label and the separator through wp_kses_post()
+	 * and builds the title from its return value, not the raw inputs. A label
+	 * may carry post-safe markup, such as a `<span>` to style it. The mock is
+	 * pinned per argument and returns a distinguishable marker instead of a
+	 * passthrough, so a change that discards the sanitized value produces a
 	 * title without the markers and fails this assertion.
 	 *
 	 * @covers ArchivedPostStatus\Frontend\ArchiveTitle::filter_title
 	 */
-	public function test_adds_label_prefix_escapes_label_and_separator() {
+	public function test_adds_label_prefix_sanitizes_label_and_separator_as_post_html() {
 		// Arrange
 		$post = $this->createMockPost([
 			'post_status' => 'archive'
@@ -156,12 +156,12 @@ class ArchiveTitleTest extends TestCase {
 		// Each expectation is pinned to one of the two real inputs, so
 		// together they also pin the call count to exactly two: an
 		// unexpected argument (or a third call) is unmatched and fails.
-		\WP_Mock::userFunction( 'esc_html' )
+		\WP_Mock::userFunction( 'wp_kses_post' )
 			->once()
 			->with( 'Archived' )
 			->andReturnUsing( static fn( $value ) => "[[{$value}]]" );
 
-		\WP_Mock::userFunction( 'esc_html' )
+		\WP_Mock::userFunction( 'wp_kses_post' )
 			->once()
 			->with( ': ' )
 			->andReturnUsing( static fn( $value ) => "[[{$value}]]" );
@@ -169,7 +169,7 @@ class ArchiveTitleTest extends TestCase {
 		// Act
 		$result = $this->feature->filter_title( 'Test Post', 123 );
 
-		// Assert - the marked (escaped) values must flow into the output,
+		// Assert - the marked (sanitized) values must flow into the output,
 		// not the raw label/separator.
 		$this->assertEquals( '[[Archived]][[: ]]Test Post', $result );
 	}
@@ -435,11 +435,12 @@ class ArchiveTitleTest extends TestCase {
 	 * site's `aps_archived_label_string` filter callback, must appear in
 	 * the rendered title escaped exactly once. Before the fix,
 	 * ArchiveLabel::value() escaped the filtered label with esc_attr() and
-	 * this method's `array_map( 'esc_html', ... )` escaped it again,
+	 * this method escaped it again,
 	 * turning `&` into `&amp;amp;` instead of `&amp;`.
 	 *
-	 * Real esc_attr()/esc_html() (htmlspecialchars) stand in for WP_Mock's
-	 * inert passthrough defaults so a double-escape is observable in the
+	 * Real esc_attr() (htmlspecialchars) and wp_kses_post()'s entity handling
+	 * (a bare ampersand is encoded, an existing entity is kept) stand in for
+	 * WP_Mock's inert passthrough defaults so a double-escape is observable in the
 	 * final string. set_up() wires aps_archived_label_string() through to
 	 * the real ArchiveLabel::value() so this test exercises the actual
 	 * accessor -- a stubbed-away label would hide the bug entirely.
@@ -463,7 +464,9 @@ class ArchiveTitleTest extends TestCase {
 		$real_escape = static fn( $value ) => htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' );
 
 		\WP_Mock::userFunction( 'esc_attr' )->andReturnUsing( $real_escape );
-		\WP_Mock::userFunction( 'esc_html' )->andReturnUsing( $real_escape );
+		\WP_Mock::userFunction( 'wp_kses_post' )->andReturnUsing(
+			static fn( $value ) => preg_replace( '/&(?!#?\w+;)/', '&amp;', (string) $value )
+		);
 
 		// A site filter replaces the translated default with a label
 		// containing an ampersand -- exactly the scenario from the bug
