@@ -154,7 +154,7 @@ class PostEditorTest extends TestCase {
 
 	/**
 	 * Regression: the post-type gate must be checked BEFORE the
-	 * capability check — mirroring RowActionPolicy::for_post() and
+	 * capability check — mirroring PostList::row_actions() and
 	 * ArchivePostLink::build(), both of which reject an unsupported post
 	 * type without ever consulting the archive capability. Prior to the
 	 * fix, this method gated only on capability, so the classic-editor
@@ -243,30 +243,59 @@ class PostEditorTest extends TestCase {
 	}
 
 	/**
-	 * enqueue_scripts() bails when the classic editor is active — the
-	 * classic-editor submit-box button (post_submitbox_archive_button())
-	 * is the archive entry point there, not the block-editor bundle.
+	 * The block-editor script loads unless this is the classic editor.
 	 *
+	 * Detection asks core and never probes for the Classic Editor plugin, so
+	 * every way of turning the block editor off counts.
+	 *
+	 * @dataProvider provide_editor_contexts
 	 * @covers ArchivedPostStatus\Admin\PostEditor::enqueue_scripts
+	 *
+	 * @param bool|null $screen   The screen's is_block_editor(), or null for no screen.
+	 * @param bool|null $post     Whether core block-edits the post, or null for no post.
+	 * @param bool      $detected Value passed to `aps_is_classic_editor`.
+	 * @param bool      $filtered Value the filter returns.
 	 */
-	public function test_enqueue_scripts_does_nothing_when_classic_editor_is_active() {
-		// No screen, so EditorContext falls back to core's own question.
-		$post     = \Mockery::mock( 'WP_Post' );
-		$post->ID = 99;
-		\WP_Mock::userFunction( 'get_current_screen' )->andReturn( null );
-		\WP_Mock::userFunction( 'get_post' )->andReturn( $post );
-		\WP_Mock::userFunction( 'use_block_editor_for_post' )
-			->with( $post )->andReturn( false );
-		\WP_Mock::onFilter( 'aps_is_classic_editor' )->with( true )->reply( true );
+	public function test_enqueue_scripts_loads_the_script_only_in_the_block_editor( ?bool $screen, ?bool $post, bool $detected, bool $filtered ) {
+		$wp_screen = null;
+		if ( null !== $screen ) {
+			$wp_screen = \Mockery::mock( 'WP_Screen' );
+			$wp_screen->shouldReceive( 'is_block_editor' )->andReturn( $screen );
+		}
+		\WP_Mock::userFunction( 'get_current_screen' )->andReturn( $wp_screen );
 
-		\WP_Mock::userFunction( 'get_the_ID' )->never();
-		\WP_Mock::userFunction( 'aps_current_user_can_archive' )->never();
-		\WP_Mock::userFunction( 'wp_enqueue_script' )->never();
-		\WP_Mock::userFunction( 'wp_localize_script' )->never();
+		$wp_post = null === $post ? null : \Mockery::mock( 'WP_Post' );
+		\WP_Mock::userFunction( 'get_post' )->andReturn( $wp_post );
+		if ( null === $post ) {
+			\WP_Mock::userFunction( 'use_block_editor_for_post' )->never();
+		} else {
+			\WP_Mock::userFunction( 'use_block_editor_for_post' )->with( $wp_post )->andReturn( $post );
+		}
+
+		\WP_Mock::userFunction( 'is_plugin_active' )->never();
+		\WP_Mock::onFilter( 'aps_is_classic_editor' )->with( $detected )->reply( $filtered );
+
+		\WP_Mock::userFunction( 'get_the_ID' )->andReturn( 7 );
+		\WP_Mock::userFunction( 'get_post_type' )->andReturn( 'post' );
+		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->andReturn( true );
+		\WP_Mock::userFunction( 'aps_current_user_can_archive' )->andReturn( false );
+		\WP_Mock::userFunction( 'wp_enqueue_script' )->times( $filtered ? 0 : 1 );
 
 		$this->post_editor->enqueue_scripts( 'post.php' );
 
 		$this->addToAssertionCount( 1 );
+	}
+
+	public static function provide_editor_contexts(): array {
+		return array(
+			'block editor screen'            => array( true, null, false, false ),
+			'other screen'                   => array( false, null, true, true ),
+			'no screen, block-editable post' => array( null, true, false, false ),
+			'no screen, classic post'        => array( null, false, true, true ),
+			'no screen or post'              => array( null, null, false, false ),
+			'filter forces classic'          => array( true, null, false, true ),
+			'filter forces block'            => array( false, null, true, false ),
+		);
 	}
 
 	/**

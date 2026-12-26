@@ -113,48 +113,6 @@ class PluginTest extends TestCase {
 	}
 
 	/**
-	 * `Notices` is constructed with a `NoticeBuilder` injected via the
-	 * constructor — `Plugin::hookables()` is the single composition root
-	 * that does the `new`. If anyone tries to `new Notices()` (zero-arg)
-	 * the call would now fail at the language level; this test pins the
-	 * positive shape: the builder property exists and is the right type.
-	 *
-	 * Reflection is required because `Notices::$builder` is private
-	 * readonly — there's no public accessor, and exposing one solely to
-	 * satisfy this assertion would weaken encapsulation. Same pattern as
-	 * the other private-property pins in this file.
-	 *
-	 * `is_admin()` must be true here — `Notices` only appears in the
-	 * admin-only set (see {@see \ArchivedPostStatus\Plugin::hookables()}).
-	 *
-	 * @covers ArchivedPostStatus\Plugin::hookables
-	 */
-	public function test_hookables_constructs_notices_with_notice_builder_dependency() {
-		\WP_Mock::onFilter( 'aps_enable_archive_meta' )->with( true )->reply( true );
-		\WP_Mock::userFunction( 'is_admin' )->andReturn( true );
-
-		$hookables = $this->invoke_hookables();
-
-		$notices = null;
-		foreach ( $hookables as $hookable ) {
-			if ( $hookable instanceof ArchivedPostStatus\Admin\Notices ) {
-				$notices = $hookable;
-				break;
-			}
-		}
-
-		$this->assertNotNull( $notices, 'Notices must appear in hookables()' );
-
-		$property = new ReflectionProperty( ArchivedPostStatus\Admin\Notices::class, 'builder' );
-
-		$this->assertInstanceOf(
-			ArchivedPostStatus\Admin\NoticeBuilder::class,
-			$property->getValue( $notices ),
-			'Notices must be constructed with a NoticeBuilder dependency'
-		);
-	}
-
-	/**
 	 * The `aps_enable_archive_meta` filter has a default of `true`, so
 	 * `ArchiveMetaListener` is part of the default composition. Removing
 	 * it means archives stop recording metadata — a regression we want
@@ -368,7 +326,7 @@ class PluginTest extends TestCase {
 	}
 
 	/**
-	 * The WP-CLI hookable registers the `wp aps archive` / `unarchive`
+	 * The WP-CLI hookable registers the `wp post archive` / `unarchive`
 	 * commands. It must only appear when WP_CLI is defined and truthy —
 	 * otherwise add_command() would call into an undefined class.
 	 *
@@ -393,63 +351,7 @@ class PluginTest extends TestCase {
 		$hookables = $method->invoke( new ArchivedPostStatus\Plugin( '0.4.0' ) );
 		$names     = array_map( static fn( $h ) => $h::class, $hookables );
 
-		$this->assertContains( ArchivedPostStatus\CLI\Registrar::class, $names );
-	}
-
-	/**
-	 * `CLI` is constructed with `CommandRunner`, `ArchiveCommand`, and
-	 * `UnarchiveCommand` injected via the constructor — `Plugin::hookables()`
-	 * is the single composition root. If the CLI is ever instantiated
-	 * zero-arg the language itself will throw; this test pins the positive
-	 * shape that each injected collaborator has the right type. Same
-	 * reflection pattern as the Notices composition test above.
-	 *
-	 * @covers ArchivedPostStatus\Plugin::hookables
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	public function test_hookables_constructs_cli_with_runner_and_command_dependencies() {
-		if ( ! defined( 'WP_CLI' ) ) {
-			define( 'WP_CLI', true );
-		}
-
-		\WP_Mock::onFilter( 'aps_enable_archive_meta' )->with( true )->reply( true );
-		\WP_Mock::userFunction( 'is_admin' )->andReturn( false );
-
-		$method = new ReflectionMethod( ArchivedPostStatus\Plugin::class, 'hookables' );
-		$hookables = $method->invoke( new ArchivedPostStatus\Plugin( '0.4.0' ) );
-
-		$cli = null;
-		foreach ( $hookables as $hookable ) {
-			if ( $hookable instanceof ArchivedPostStatus\CLI\Registrar ) {
-				$cli = $hookable;
-				break;
-			}
-		}
-
-		$this->assertNotNull( $cli, 'CLI must appear in hookables() when WP_CLI is defined' );
-
-		$runner_prop = new ReflectionProperty( ArchivedPostStatus\CLI\Registrar::class, 'runner' );
-		$this->assertInstanceOf(
-			ArchivedPostStatus\CLI\CommandRunner::class,
-			$runner_prop->getValue( $cli ),
-			'CLI must be constructed with a CommandRunner dependency'
-		);
-
-		$archive_prop = new ReflectionProperty( ArchivedPostStatus\CLI\Registrar::class, 'archive_command' );
-		$this->assertInstanceOf(
-			ArchivedPostStatus\CLI\ArchiveCommand::class,
-			$archive_prop->getValue( $cli ),
-			'CLI must be constructed with an ArchiveCommand dependency'
-		);
-
-		$unarchive_prop = new ReflectionProperty( ArchivedPostStatus\CLI\Registrar::class, 'unarchive_command' );
-		$this->assertInstanceOf(
-			ArchivedPostStatus\CLI\UnarchiveCommand::class,
-			$unarchive_prop->getValue( $cli ),
-			'CLI must be constructed with an UnarchiveCommand dependency'
-		);
+		$this->assertContains( ArchivedPostStatus\CLI\Commands::class, $names );
 	}
 
 	// -----------------------------------------------------------------------
@@ -717,6 +619,6 @@ class PluginTest extends TestCase {
 
 		$names = $this->class_names( $this->invoke_hookables() );
 
-		$this->assertNotContains( ArchivedPostStatus\CLI\Registrar::class, $names );
+		$this->assertNotContains( ArchivedPostStatus\CLI\Commands::class, $names );
 	}
 }

@@ -29,7 +29,7 @@ class NoticesTest extends TestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		$this->notices = new ArchivedPostStatus\Admin\Notices( new ArchivedPostStatus\Admin\NoticeBuilder() );
+		$this->notices = new ArchivedPostStatus\Admin\Notices();
 	}
 
 	/**
@@ -169,7 +169,7 @@ class NoticesTest extends TestCase {
 			->with( 'unarchived', false )->andReturn( false );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'aps_locked', false )->andReturn( false );
-		// Skip-reason buckets — NoticeBuilder reads them too.
+		// Skip-reason buckets — display_notices() reads them too.
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'denied', false )->andReturn( false );
 		\WP_Mock::userFunction( 'get_query_var' )
@@ -317,7 +317,7 @@ class NoticesTest extends TestCase {
 	// -----------------------------------------------------------------------
 	//
 	// build_notices() produces several kinds of notice: archived, unarchived,
-	// and locked (plus the reason buckets covered in NoticeBuilderTest).
+	// and locked (plus the reason buckets covered in NoticeMessagesTest).
 	// The existing test_archive_notice_* tests cover the first one. The
 	// tests below pin the other branches so a regression in the counter
 	// pluralization or the message string surfaces in CI.
@@ -412,10 +412,6 @@ class NoticesTest extends TestCase {
 		$this->assertStringContainsString( 'Edit Post', $output );
 		$this->assertStringContainsString( 'post=123', $output );
 	}
-
-	// -----------------------------------------------------------------------
-	// parse_ids() — covered in NoticeBuilderTest
-	// -----------------------------------------------------------------------
 
 	// -----------------------------------------------------------------------
 	// allowed-base list (should_show_notices())

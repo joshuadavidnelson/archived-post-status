@@ -1,41 +1,73 @@
 <?php
 /**
- * RowActionPolicy unit tests.
+ * PostList::row_actions() tests.
+ *
+ * Read-only mode is on, the filter's default, unless a test turns it off.
  *
  * @since 0.4.0
  * @package ArchivedPostStatus
- * @covers ArchivedPostStatus\Admin\RowActionPolicy
- *
- * Direct unit coverage on the static `RowActionPolicy::for_post()` helper.
- * The cross-product parity is pinned in
- * {@see RowActionPolicyParitySnapshotTest}; this file targets the three
- * hard-to-reach branches of `PostList::row_actions()`:
- *
- *   1. archivable status + cannot archive → no `archive` entry.
- *   2. archive status + cannot unarchive  → no `unarchive` entry; edit/view kept.
- *   3. archive status + can unarchive but cannot view → `view` stripped + `unarchive` appended.
- *
- * Read-only mode is on, the filter's default, unless a test turns it off.
+ * @covers ArchivedPostStatus\Admin\PostList::row_actions
  */
 
-use ArchivedPostStatus\Admin\RowActionPolicy;
+use ArchivedPostStatus\Admin\BulkActionHandler;
+use ArchivedPostStatus\Admin\PostList;
 
 /**
- * RowActionPolicy direct unit tests.
- *
  * @since 0.4.0
- * @covers ArchivedPostStatus\Admin\RowActionPolicy
+ * @covers ArchivedPostStatus\Admin\PostList::row_actions
  */
-class RowActionPolicyTest extends TestCase {
+class PostListRowActionsTest extends TestCase {
 
-	public function tear_down() {
-		$_GET  = [];
-		$_POST = [];
-		parent::tear_down();
+	private PostList $post_list;
+
+	public function set_up() {
+		parent::set_up();
+		$this->post_list = new PostList( new BulkActionHandler() );
 	}
 
 	/**
-	 * Stub the boundary `RowActionPolicy::for_post()` traverses via the static
+	 * Which actions each status offers for each set of capabilities.
+	 *
+	 * @dataProvider provide_status_and_capabilities
+	 */
+	public function test_row_actions_for_each_status_and_capability( string $status, bool $can_archive, bool $can_view, array $expected ) {
+		$this->grantLivePostCapabilities();
+		$this->configure_boundary( 7, $can_archive, $can_view );
+
+		$post = $this->createMockPost(
+			array(
+				'ID'          => 7,
+				'post_type'   => 'post',
+				'post_status' => $status,
+			)
+		);
+
+		$result = $this->post_list->row_actions(
+			array(
+				'edit'                 => '<a>Edit</a>',
+				'inline hide-if-no-js' => '<a>Quick Edit</a>',
+				'view'                 => '<a>View</a>',
+			),
+			$post
+		);
+
+		$this->assertSame( $expected, array_keys( $result ) );
+	}
+
+	public static function provide_status_and_capabilities(): iterable {
+		$unchanged = array( 'edit', 'inline hide-if-no-js', 'view' );
+
+		foreach ( array( 'publish', 'draft', 'pending', 'archive' ) as $status ) {
+			$allowed = 'archive' === $status ? array( 'view', 'unarchive' ) : array( ...$unchanged, 'archive' );
+
+			yield "{$status}, all capabilities" => array( $status, true, true, $allowed );
+			yield "{$status}, view only"        => array( $status, false, true, $unchanged );
+			yield "{$status}, no capabilities"  => array( $status, false, false, $unchanged );
+		}
+	}
+
+	/**
+	 * Stub the boundary `row_actions()` traverses via the static
 	 * helpers (SupportedPostTypes, ArchivableStatuses, capability functions,
 	 * link builders).
 	 *
@@ -94,14 +126,12 @@ class RowActionPolicyTest extends TestCase {
 	}
 
 	/**
-	 * Coverage hole #1: publish status + cannot archive.
+	 * Publish status + cannot archive.
 	 * The archive branch is gated on capability, so the actions array comes
 	 * back unchanged — no `archive` entry, no `unarchive` entry, original
 	 * `edit`/`view`/`inline` keys all preserved.
-	 *
-	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
 	 */
-	public function test_for_post_omits_archive_entry_when_user_lacks_archive_cap_on_publish_post() {
+	public function test_row_actions_omits_archive_entry_when_user_lacks_archive_cap_on_publish_post() {
 		$post_id = 11;
 		$this->configure_boundary( $post_id, false, false );
 
@@ -119,7 +149,7 @@ class RowActionPolicyTest extends TestCase {
 			'view'                 => '<a>View</a>',
 		);
 
-		$result = RowActionPolicy::for_post( $post, $incoming );
+		$result = $this->post_list->row_actions( $incoming, $post );
 
 		$this->assertArrayNotHasKey( 'archive', $result );
 		$this->assertArrayNotHasKey( 'unarchive', $result );
@@ -128,14 +158,12 @@ class RowActionPolicyTest extends TestCase {
 	}
 
 	/**
-	 * Coverage hole #2: archive status + cannot unarchive. The unarchive
+	 * Archive status + cannot unarchive. The unarchive
 	 * branch is gated on capability, so the actions array comes back
 	 * unchanged — no `unarchive` entry, edit and view both preserved
 	 * (the strip-edit behavior is also gated on can-unarchive).
-	 *
-	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
 	 */
-	public function test_for_post_omits_unarchive_entry_when_user_lacks_unarchive_cap_on_archived_post() {
+	public function test_row_actions_omits_unarchive_entry_when_user_lacks_unarchive_cap_on_archived_post() {
 		$post_id = 12;
 		$this->configure_boundary( $post_id, false, false );
 
@@ -153,7 +181,7 @@ class RowActionPolicyTest extends TestCase {
 			'view'                 => '<a>View</a>',
 		);
 
-		$result = RowActionPolicy::for_post( $post, $incoming );
+		$result = $this->post_list->row_actions( $incoming, $post );
 
 		$this->assertArrayNotHasKey( 'unarchive', $result );
 		$this->assertArrayNotHasKey( 'archive', $result );
@@ -163,14 +191,12 @@ class RowActionPolicyTest extends TestCase {
 	}
 
 	/**
-	 * Coverage hole #3: archive status + can unarchive + cannot view.
+	 * Archive status + can unarchive + cannot view.
 	 * The unarchive branch runs and strips `edit` + `inline`. The extra
 	 * branch under test: when the user CANNOT view archived content,
 	 * `view` is also stripped from the row.
-	 *
-	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
 	 */
-	public function test_for_post_strips_view_entry_when_user_can_unarchive_but_cannot_view() {
+	public function test_row_actions_strips_view_entry_when_user_can_unarchive_but_cannot_view() {
 		$post_id = 13;
 		$this->configure_boundary( $post_id, true, false );
 
@@ -189,7 +215,7 @@ class RowActionPolicyTest extends TestCase {
 			'trash'                => '<a>Trash</a>',
 		);
 
-		$result = RowActionPolicy::for_post( $post, $incoming );
+		$result = $this->post_list->row_actions( $incoming, $post );
 
 		$this->assertArrayHasKey( 'unarchive', $result );
 		$this->assertArrayNotHasKey( 'view', $result );
@@ -199,10 +225,7 @@ class RowActionPolicyTest extends TestCase {
 		$this->assertArrayHasKey( 'trash', $result );
 	}
 
-	/**
-	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
-	 */
-	public function test_for_post_keeps_edit_and_quick_edit_on_archived_row_when_read_only_off() {
+	public function test_row_actions_keeps_edit_and_quick_edit_on_archived_row_when_read_only_off() {
 		$post_id = 17;
 		$this->configure_boundary( $post_id, true, true );
 		\WP_Mock::onFilter( 'aps_is_read_only' )
@@ -224,7 +247,7 @@ class RowActionPolicyTest extends TestCase {
 			'trash'                => '<a>Trash</a>',
 		);
 
-		$result = RowActionPolicy::for_post( $post, $incoming );
+		$result = $this->post_list->row_actions( $incoming, $post );
 
 		$this->assertSame(
 			array( 'edit', 'inline hide-if-no-js', 'view', 'trash', 'unarchive' ),
@@ -232,10 +255,7 @@ class RowActionPolicyTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
-	 */
-	public function test_for_post_still_strips_view_when_read_only_off_and_user_cannot_view() {
+	public function test_row_actions_still_strips_view_when_read_only_off_and_user_cannot_view() {
 		$post_id = 18;
 		$this->configure_boundary( $post_id, true, false );
 		\WP_Mock::onFilter( 'aps_is_read_only' )
@@ -256,7 +276,7 @@ class RowActionPolicyTest extends TestCase {
 			'view'                 => '<a>View</a>',
 		);
 
-		$result = RowActionPolicy::for_post( $post, $incoming );
+		$result = $this->post_list->row_actions( $incoming, $post );
 
 		$this->assertSame(
 			array( 'edit', 'inline hide-if-no-js', 'unarchive' ),
@@ -265,12 +285,10 @@ class RowActionPolicyTest extends TestCase {
 	}
 
 	/**
-	 * Pin: unsupported post type → return $actions unchanged regardless of
-	 * status / caps. Mirrors the same check in the parity snapshot.
-	 *
-	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
+	 * An unsupported post type returns the actions unchanged, whatever the
+	 * status or capabilities.
 	 */
-	public function test_for_post_returns_actions_unchanged_for_unsupported_post_type() {
+	public function test_row_actions_returns_actions_unchanged_for_unsupported_post_type() {
 		\WP_Mock::userFunction( 'get_post_types' )
 			->andReturn( array( 'post' => 'post', 'attachment' => 'attachment' ) );
 		\WP_Mock::userFunction( 'esc_attr' )
@@ -300,7 +318,7 @@ class RowActionPolicyTest extends TestCase {
 
 		$incoming = array( 'edit' => '<a>Edit</a>' );
 
-		$result = RowActionPolicy::for_post( $post, $incoming );
+		$result = $this->post_list->row_actions( $incoming, $post );
 
 		$this->assertSame( $incoming, $result );
 	}
@@ -324,10 +342,8 @@ class RowActionPolicyTest extends TestCase {
 	 * edit_others_posts string. Stubs the boundary inline rather than via
 	 * configure_boundary() — that helper hardcodes the anonymous user and
 	 * the 'post' type, both of which this scenario needs to override.
-	 *
-	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
 	 */
-	public function test_for_post_consults_edit_posts_primitive_for_authors_own_post() {
+	public function test_row_actions_consults_edit_posts_primitive_for_authors_own_post() {
 		$post_id = 16;
 
 		\WP_Mock::userFunction( 'get_post_types' )
@@ -359,7 +375,7 @@ class RowActionPolicyTest extends TestCase {
 
 		// Serves both consumers that call get_post_type_object('book'):
 		// ArchiveCapability::default_capability() (needs ->cap) and
-		// ArchivePostLink::build() (needs ->_edit_link) — for_post() calls
+		// ArchivePostLink::build() (needs ->_edit_link) — row_actions() calls
 		// the archive capability function once directly and once more
 		// inside aps_get_archive_post_link() while composing the href.
 		$type_object      = (object) array(
@@ -398,7 +414,7 @@ class RowActionPolicyTest extends TestCase {
 			'view' => '<a>View</a>',
 		);
 
-		$result = RowActionPolicy::for_post( $post, $incoming );
+		$result = $this->post_list->row_actions( $incoming, $post );
 
 		$this->assertSame(
 			'edit_books',
@@ -408,10 +424,7 @@ class RowActionPolicyTest extends TestCase {
 		$this->assertArrayHasKey( 'archive', $result );
 	}
 
-	/**
-	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
-	 */
-	public function test_for_post_offers_unarchive_on_archived_post_of_unsupported_type() {
+	public function test_row_actions_offers_unarchive_on_archived_post_of_unsupported_type() {
 		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->with( 'internal_doc' )->andReturn( false );
 		\WP_Mock::userFunction( 'aps_current_user_can_unarchive' )->with( 15 )->andReturn( true );
 		\WP_Mock::userFunction( 'aps_current_user_can_view' )->with( 15 )->andReturn( true );
@@ -419,12 +432,12 @@ class RowActionPolicyTest extends TestCase {
 
 		$post = new \WP_Post( array( 'ID' => 15, 'post_type' => 'internal_doc', 'post_status' => 'archive' ) );
 
-		$result = RowActionPolicy::for_post(
-			$post,
+		$result = $this->post_list->row_actions(
 			array(
 				'edit'                 => 'Edit',
 				'inline hide-if-no-js' => 'Quick Edit',
-			)
+			),
+			$post
 		);
 
 		$this->assertSame( array( 'edit', 'inline hide-if-no-js', 'unarchive' ), array_keys( $result ) );

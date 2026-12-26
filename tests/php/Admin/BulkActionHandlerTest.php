@@ -192,7 +192,7 @@ class BulkActionHandlerTest extends TestCase {
 	 *
 	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::handle
 	 * @covers ArchivedPostStatus\Admin\BulkActionResult::record_denied
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::denied_count
+	 * @covers ArchivedPostStatus\Admin\BulkActionResult::apply_to_url
 	 */
 	public function test_bulk_archive_buckets_denied_per_item_instead_of_dying() {
 
@@ -318,7 +318,7 @@ class BulkActionHandlerTest extends TestCase {
 	 *
 	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::handle
 	 * @covers ArchivedPostStatus\Admin\BulkActionResult::record_not_found
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::not_found_count
+	 * @covers ArchivedPostStatus\Admin\BulkActionResult::apply_to_url
 	 */
 	public function test_bulk_archive_records_not_found_when_post_status_lookup_returns_false() {
 

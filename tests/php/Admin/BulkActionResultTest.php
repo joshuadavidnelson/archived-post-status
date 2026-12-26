@@ -23,56 +23,6 @@ use ArchivedPostStatus\Archive\ArchiveAction;
 class BulkActionResultTest extends TestCase {
 
 	/**
-	 * A freshly-constructed result has zero counts and an empty id list.
-	 *
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::count
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::locked
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::ids
-	 */
-	public function test_fresh_result_has_zero_counts_and_no_ids() {
-		$result = new BulkActionResult();
-
-		$this->assertSame( 0, $result->count() );
-		$this->assertSame( 0, $result->locked() );
-		$this->assertSame( array(), $result->ids() );
-	}
-
-	/**
-	 * record() increments the success count and appends the post id, in order.
-	 *
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::record
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::count
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::ids
-	 */
-	public function test_record_increments_count_and_collects_ids_in_order() {
-		$result = new BulkActionResult();
-
-		$result->record( 101 );
-		$result->record( 202 );
-		$result->record( 303 );
-
-		$this->assertSame( 3, $result->count() );
-		$this->assertSame( array( 101, 202, 303 ), $result->ids() );
-	}
-
-	/**
-	 * record_locked() only increments the locked counter — not success count.
-	 *
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::record_locked
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::locked
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::count
-	 */
-	public function test_record_locked_increments_only_locked_counter() {
-		$result = new BulkActionResult();
-
-		$result->record_locked();
-		$result->record_locked();
-
-		$this->assertSame( 2, $result->locked() );
-		$this->assertSame( 0, $result->count() );
-	}
-
-	/**
 	 * apply_to_url() always adds the action's query arg with the success count.
 	 * When locked/ids are all zero/empty, only the action key is added.
 	 *
@@ -158,59 +108,42 @@ class BulkActionResultTest extends TestCase {
 	// -----------------------------------------------------------------------
 
 	/**
-	 * record_denied() bumps the denied bucket only. denied_count() reports
-	 * the new value. The other buckets stay at zero.
+	 * Each reason counts in its own arg and in the total, and in nothing else.
 	 *
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::record_denied
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::denied_count
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::not_found_count
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::wrong_status_count
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::skipped_count
+	 * @dataProvider provide_skip_reasons
+	 * @covers ArchivedPostStatus\Admin\BulkActionResult::apply_to_url
 	 */
-	public function test_record_denied_increments_only_denied_bucket() {
+	public function test_each_skip_reason_reaches_only_its_own_arg_and_the_total( string $method, string $arg ) {
 		$result = new BulkActionResult();
-		$result->record_denied( 11 );
-		$result->record_denied( 22 );
+		$result->$method();
+		$result->$method();
 
-		$this->assertSame( 2, $result->denied_count() );
-		$this->assertSame( 0, $result->not_found_count() );
-		$this->assertSame( 0, $result->wrong_status_count() );
-		$this->assertSame( 0, $result->count() );
-		$this->assertSame( 2, $result->skipped_count() );
+		$captured = array();
+		\WP_Mock::userFunction( 'add_query_arg' )
+			->andReturnUsing( function ( $key, $value, $url ) use ( &$captured ) {
+				$captured[ $key ] = $value;
+				return $url;
+			} );
+
+		$result->apply_to_url( 'http://example.test/wp-admin/edit.php', ArchiveAction::Archive );
+
+		$this->assertSame(
+			array(
+				'archived'    => 0,
+				'aps_skipped' => 2,
+				$arg          => 2,
+			),
+			$captured
+		);
 	}
 
-	/**
-	 * record_not_found() bumps the not_found bucket only.
-	 *
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::record_not_found
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::not_found_count
-	 */
-	public function test_record_not_found_increments_only_not_found_bucket() {
-		$result = new BulkActionResult();
-		$result->record_not_found( 99 );
-
-		$this->assertSame( 1, $result->not_found_count() );
-		$this->assertSame( 0, $result->denied_count() );
-		$this->assertSame( 0, $result->wrong_status_count() );
-		$this->assertSame( 1, $result->skipped_count() );
-	}
-
-	/**
-	 * record_wrong_status() bumps the wrong_status bucket only.
-	 *
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::record_wrong_status
-	 * @covers ArchivedPostStatus\Admin\BulkActionResult::wrong_status_count
-	 */
-	public function test_record_wrong_status_increments_only_wrong_status_bucket() {
-		$result = new BulkActionResult();
-		$result->record_wrong_status( 7 );
-		$result->record_wrong_status( 8 );
-		$result->record_wrong_status( 9 );
-
-		$this->assertSame( 3, $result->wrong_status_count() );
-		$this->assertSame( 0, $result->denied_count() );
-		$this->assertSame( 0, $result->not_found_count() );
-		$this->assertSame( 3, $result->skipped_count() );
+	public static function provide_skip_reasons(): array {
+		return array(
+			'locked'       => array( 'record_locked', 'aps_locked' ),
+			'denied'       => array( 'record_denied', 'denied' ),
+			'not found'    => array( 'record_not_found', 'not_found' ),
+			'wrong status' => array( 'record_wrong_status', 'wrong_status' ),
+		);
 	}
 
 	/**
@@ -220,9 +153,9 @@ class BulkActionResultTest extends TestCase {
 	public function test_apply_to_url_emits_per_bucket_and_aggregate_skipped_args() {
 		$result = new BulkActionResult();
 		$result->record( 1 );
-		$result->record_denied( 100 );
-		$result->record_not_found( 200 );
-		$result->record_wrong_status( 300 );
+		$result->record_denied();
+		$result->record_not_found();
+		$result->record_wrong_status();
 		$result->record_locked();
 
 		$captured = array();
@@ -269,7 +202,7 @@ class BulkActionResultTest extends TestCase {
 		$result->apply_to_url( 'http://example.test/wp-admin/edit.php', ArchiveAction::Archive );
 
 		$this->assertArrayHasKey( 'ids', $captured, 'the ids arg must still be emitted at exactly the cap' );
-		$this->assertSame( 200, $result->count() );
+		$this->assertSame( 200, $captured['archived'] );
 	}
 
 	/**
@@ -325,9 +258,9 @@ class BulkActionResultTest extends TestCase {
 		$result->record( 1 );
 		$result->record( 2 );
 		$result->record_locked();
-		$result->record_denied( 10 );
-		$result->record_not_found( 20 );
-		$result->record_wrong_status( 30 );
+		$result->record_denied();
+		$result->record_not_found();
+		$result->record_wrong_status();
 
 		$captured = array();
 		\WP_Mock::userFunction( 'add_query_arg' )

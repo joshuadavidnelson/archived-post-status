@@ -254,9 +254,7 @@ class ArchiveColumnSortTest extends TestCase {
 	// COALESCE, ASC, DESC) would still pass if a refactor restructured the
 	// clause or swapped LEFT for INNER while leaving the literal 'LEFT JOIN'
 	// elsewhere in the string. These pins assert the complete generated
-	// fragment byte for byte against the CURRENT implementation, so
-	// ArchiveColumnSortSql (the class this SQL is slated to move into) has
-	// an exact contract to reproduce rather than a fuzzy one.
+	// fragment byte for byte.
 	// -----------------------------------------------------------------------
 
 	/**

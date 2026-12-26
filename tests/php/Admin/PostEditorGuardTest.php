@@ -267,7 +267,7 @@ class PostEditorGuardTest extends TestCase {
 	 * `switch ( $action )` reaches `case 'trash'` / `'untrash'` / `'delete'`.
 	 * Those actions are not editor-render attempts, so the guard must let
 	 * them through rather than dying — otherwise an archived post can never
-	 * be trashed from wp-admin. `RowActionPolicy` deliberately keeps `trash`
+	 * be trashed from wp-admin. `PostList::row_actions()` deliberately keeps `trash`
 	 * visible on archived rows, so this is the only path that can reach it.
 	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::enforce_read_only
