@@ -104,7 +104,6 @@ class PluginHookablesParityTest extends TestCase {
 		\WP_Mock::onFilter( 'aps_enable_archive_meta' )->with( true )->reply( false );
 
 		$method = new ReflectionMethod( ArchivedPostStatus\Plugin::class, 'hookables' );
-		$method->setAccessible( true );
 		$without_meta = array_map(
 			static fn( $hookable ) => $hookable::class,
 			$method->invoke( new ArchivedPostStatus\Plugin( '0.4.0' ) )

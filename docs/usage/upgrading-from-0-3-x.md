@@ -16,8 +16,8 @@ you.
 
 ### Before you update
 
-* **PHP 8.1 or newer is now required.** WordPress checks this at install time and will
-  not let you update on an older version.
+* **PHP 8.2 and WordPress 6.1 or newer are now required.** WordPress checks both at install
+  time and will not let you update on an older version.
 * **Back up your database** if your site filters `aps_post_status_slug`. See the last
   section on this page. If you have never used that filter, there is nothing to do.
 
