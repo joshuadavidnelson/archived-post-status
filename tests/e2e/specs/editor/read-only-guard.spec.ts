@@ -1,16 +1,6 @@
 /**
- * Pins the read-only editor guard (`Admin\PostEditorGuard`).
- *
- * With read-only mode on (the plugin default), opening an archived post in the
- * editor is stopped with `wp_die()` and an exact message; the post-save
- * round-trip is redirected to the list table instead of re-rendering the
- * editor; and `action=unarchive` is always allowed through so the row-action
- * flow can complete. A user who cannot view the post gets core's own denial.
- *
- * The post-save redirect target is built by
- * `PostListUrlBuilder::for_post_type( $post->post_type, true )` from the
- * post's actual type — `post` gets a bare `edit.php`, everything else gets
- * `post_type={type}` appended.
+ * With read-only mode on (the default), an archived post cannot be opened in
+ * the editor, but can still be unarchived.
  */
 
 /**
@@ -39,21 +29,11 @@ import {
 import type { PostTypeUnderTest } from '../../config/seed';
 import { pluginStrings } from '../../config/strings';
 
-/**
- * A post created during a test, tagged with the REST base `deletePosts()`
- * needs to remove it again.
- */
 interface CreatedPost {
 	id: number;
 	type: PostTypeUnderTest[ 'restBase' ];
 }
 
-/**
- * Delete every tracked post, grouped by REST base.
- *
- * @param requestUtils Admin request utils.
- * @param posts        Posts pushed onto the describe block's `created` array.
- */
 async function deleteCreated(
 	requestUtils: Parameters< typeof deletePosts >[ 0 ],
 	posts: CreatedPost[]
@@ -116,7 +96,6 @@ test.describe( 'editor: read-only guard', () => {
 
 		const response = await page.goto( editUrl( post.id ) );
 
-		// Control: the guard is scoped to archived posts, not to the screen.
 		expect( response?.status() ).toBe( 200 );
 		await expect( page.locator( 'body' ) ).not.toContainText(
 			READ_ONLY_MESSAGE
@@ -136,9 +115,7 @@ test.describe( 'editor: read-only guard', () => {
 			created.push( { id: post.id, type: postType.restBase } );
 			await archivePost( requestUtils, post.id );
 
-			// action=edit&message=1 is where WordPress sends the browser after a
-			// successful save; the guard turns that into a list-table redirect
-			// rather than the blocked-editor screen.
+			// Where WordPress redirects after a save.
 			await page.goto( `${ editUrl( post.id ) }&message=1` );
 
 			const url = new URL( page.url() );
@@ -163,9 +140,7 @@ test.describe( 'editor: read-only guard', () => {
 		created.push( { id: post.id, type: 'posts' } );
 		await archivePost( requestUtils, post.id );
 
-		// Without a nonce the request still gets past the guard — it fails
-		// later, on WordPress's own CSRF check, and never shows the read-only
-		// message.
+		// Past the guard, the missing nonce fails core's own check.
 		await page.goto( editUrl( post.id, 'unarchive' ) );
 		await expect( page.locator( 'body' ) ).not.toContainText(
 			READ_ONLY_MESSAGE
@@ -174,7 +149,6 @@ test.describe( 'editor: read-only guard', () => {
 			ARCHIVED_STATUS_SLUG
 		);
 
-		// With the nonce the row action carries, the same action completes.
 		await page.goto(
 			`/wp-admin/edit.php?${ postListQuery( {
 				postStatus: ARCHIVED_STATUS_SLUG,

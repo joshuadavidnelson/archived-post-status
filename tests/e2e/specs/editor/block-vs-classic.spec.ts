@@ -1,13 +1,4 @@
-/**
- * Pins the Archive control in both editors.
- *
- * Block editor: `assets/js/block-editor.js` renders an Archive button into the
- * post-status panel and guards it with a confirm dialog.
- * Classic editor: `Admin\PostEditor::post_submitbox_archive_button()` renders an
- * Archive link in the submit box, and `Admin\EditorContext::is_classic_editor()`
- * (via the `aps_is_classic_editor` filter) keeps the block-editor bundle off the
- * classic screen.
- */
+/** The Archive control in the block editor and the classic editor. */
 
 /**
  * WordPress dependencies
@@ -32,19 +23,10 @@ import {
 } from '../../config/seed';
 import { pluginStrings } from '../../config/strings';
 
-/**
- * Class the block-editor bundle puts on its Archive button.
- */
 const BLOCK_ARCHIVE_BUTTON = 'a.editor-post-archive';
 
-/**
- * Container the classic submit box renders the Archive link into.
- */
 const CLASSIC_ARCHIVE_LINK = '#archive-action a';
 
-/**
- * Handle of the block-editor script, as WordPress renders its `<script>` id.
- */
 const BLOCK_SCRIPT = 'script#aps-block-editor-js';
 
 let strings: Awaited< ReturnType< typeof pluginStrings > >;
@@ -110,7 +92,6 @@ test.describe( 'editor: block editor archive button', () => {
 		page.once( 'dialog', ( dialog ) => dialog.dismiss() );
 		await button.click();
 
-		// The click handler calls preventDefault(), so the editor stays put.
 		await expect( button ).toBeVisible();
 		expect( page.url() ).toContain( 'post.php' );
 		expect( ( await postState( requestUtils, post.id ) ).post_status ).toBe(
@@ -149,16 +130,13 @@ test.describe( 'editor: classic editor archive link', () => {
 			`post=${ post.id }&action=edit`
 		);
 
-		// Classic screen, not the block editor.
 		await expect( page.locator( '#submitdiv' ) ).toBeVisible();
 
 		const link = page.locator( CLASSIC_ARCHIVE_LINK );
 		await expect( link ).toBeVisible();
 		await expect( link ).toHaveText( strings.archive_row_action );
 
-		// `aps_is_classic_editor` short-circuits the enqueue, which matters:
-		// the bundle dereferences wp.element / wp.editPost and would throw
-		// on a classic screen.
+		// The bundle would throw on a classic screen.
 		await expect( page.locator( BLOCK_SCRIPT ) ).toHaveCount( 0 );
 	} );
 

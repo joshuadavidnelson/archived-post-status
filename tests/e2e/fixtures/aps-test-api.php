@@ -1,35 +1,9 @@
 <?php
 /**
- * E2E mu-plugin fixture: seeding + inspection endpoints for the Playwright suite.
+ * E2E mu-plugin fixture: seeding and inspection routes under `aps-test/v1`, for
+ * administrators only.
  *
- * NAMESPACE: `aps-test/v1`. Every route declares
- * `permission_callback => current_user_can( 'manage_options' )`, so the surface is
- * unreachable to anonymous or low-privileged requests.
- *
- * NOT TOGGLE-GATED, unlike the other fixtures in this directory, and deliberately
- * so: the toggles exist because those fixtures hook plugin filters and would
- * therefore change behaviour on every request in the environment. These routes
- * register nothing on the plugin's own hooks — they are inert until an
- * authenticated administrator calls them — so a toggle would add per-spec
- * bookkeeping without removing any risk.
- *
- * Why routes instead of `wp-env run tests-cli` for every seed: a WP-CLI round trip
- * costs ~1.2s of Docker/Node startup, which a twelve-spec suite pays hundreds of
- * times over. These endpoints call the same public API functions the CLI command
- * calls (`aps_archive_post()` / `aps_unarchive_post()`), so the seeded state is
- * produced by the real code path, not by a raw status write. Specs that need
- * genuine CLI semantics (anonymous archiving with no current user, so
- * `ArchiveMeta::from_post()` records user 0) still shell out to WP-CLI.
- *
- * Routes:
- *   POST aps-test/v1/archive/<id>          -> aps_archive_post()
- *   POST aps-test/v1/unarchive/<id>        -> aps_unarchive_post()
- *   GET  aps-test/v1/post/<id>             -> status + comment/ping status + archive meta
- *   POST aps-test/v1/post/<id>/raw-status  -> bare wp_update_post(), bypassing the plugin API
- *   POST aps-test/v1/post/<id>/lock        -> write `_edit_lock` for another user
- *   POST aps-test/v1/post/<id>/archive-meta-> overwrite archive date/user meta
- *   POST aps-test/v1/settings              -> external update_option( 'aps_settings' ) write
- *   GET  aps-test/v1/strings               -> user-facing strings asserted by specs, sourced from plugin code
+ * Always on: the routes do nothing until called.
  *
  * @package ArchivedPostStatus\TestFixtures
  */
@@ -38,20 +12,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
-/**
- * Shared permission callback: administrators only.
- *
- * @return bool
- */
 function aps_test_api_can_manage() {
 	return current_user_can( 'manage_options' );
 }
 
 /**
- * Describe a post's archive-relevant state.
- *
- * Returned by every mutating route as well as the read route so a spec can
- * assert on the outcome without a second request.
+ * A post's archive-relevant state.
  *
  * @param int $post_id Post ID.
  * @return array<string, mixed>|WP_Error
@@ -93,7 +59,6 @@ add_action(
 			),
 		);
 
-		// Archive through the plugin's public API.
 		register_rest_route(
 			'aps-test/v1',
 			'/archive/(?P<id>\d+)',
@@ -118,7 +83,6 @@ add_action(
 			)
 		);
 
-		// Unarchive through the plugin's public API.
 		register_rest_route(
 			'aps-test/v1',
 			'/unarchive/(?P<id>\d+)',
@@ -143,7 +107,6 @@ add_action(
 			)
 		);
 
-		// Read archive-relevant state.
 		register_rest_route(
 			'aps-test/v1',
 			'/post/(?P<id>\d+)',
@@ -157,11 +120,7 @@ add_action(
 			)
 		);
 
-		/*
-		 * Bare wp_update_post() — the "somebody set post_status directly"
-		 * path that PostStatusGuard exists to correct. Deliberately does NOT
-		 * call aps_archive_post().
-		 */
+		/* Bare status write that bypasses the plugin API. */
 		register_rest_route(
 			'aps-test/v1',
 			'/post/(?P<id>\d+)/raw-status',
@@ -188,11 +147,7 @@ add_action(
 			)
 		);
 
-		/*
-		 * Write `_edit_lock` on behalf of another user so a spec can exercise
-		 * the bulk-action "locked" skip bucket. The meta key is protected, so
-		 * the core posts controller cannot set it.
-		 */
+		/* `_edit_lock` is protected, so core's REST API cannot set it. */
 		register_rest_route(
 			'aps-test/v1',
 			'/post/(?P<id>\d+)/lock',
@@ -220,12 +175,7 @@ add_action(
 			)
 		);
 
-		/*
-		 * Overwrite the archive date/user meta. ArchiveMeta::from_post() stamps
-		 * time(), so two posts archived inside the same second tie — which would
-		 * make a sort assertion non-deterministic. Specs set explicit
-		 * timestamps instead of sleeping.
-		 */
+		/* Explicit archive dates keep sort assertions deterministic. */
 		register_rest_route(
 			'aps-test/v1',
 			'/post/(?P<id>\d+)/archive-meta',
@@ -250,11 +200,8 @@ add_action(
 		);
 
 		/*
-		 * External write of the plugin's settings option. Uses update_option()
-		 * / delete_option() directly rather than Settings\Store so the spec
-		 * exercises the cache-invalidation hooks wired in Settings\HookAdapter
-		 * (the path an unaware third party would take), not Store's own
-		 * cache priming.
+		 * Direct option write, to exercise the cache flush in
+		 * Settings\HookAdapter.
 		 */
 		register_rest_route(
 			'aps-test/v1',
@@ -282,8 +229,6 @@ add_action(
 			)
 		);
 
-		// User-facing strings asserted by specs, read straight from the
-		// plugin source so a copy change can't silently desync the suite.
 		register_rest_route(
 			'aps-test/v1',
 			'/strings',

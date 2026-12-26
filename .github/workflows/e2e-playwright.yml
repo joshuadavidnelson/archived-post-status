@@ -18,41 +18,30 @@ jobs:
   playwright:
     name: "WP ${{ matrix.wp }} / PHP ${{ matrix.php }} E2E"
     runs-on: "ubuntu-latest"
-    # A cold wp-env start (image pull + core download) dominates the wall clock;
-    # the suite itself is ~2 minutes. 60 leaves room for CI retries.
+    # The suite takes about 2 minutes; most of the time is wp-env starting.
     timeout-minutes: 60
-    # Development WordPress is upstream code this repo does not control: it
-    # reports, it does not block a merge. Everything else is a hard gate.
+    # Development WordPress only reports; it does not block a merge.
     continue-on-error: ${{ matrix.wp == 'master' }}
     strategy:
       fail-fast: false
       matrix:
-        # Explicit combinations rather than a cross product: the support surface
-        # is "current WP on every supported PHP" plus one older WP and one newer
-        # WP on the version we develop against.
         include:
-        # readme.txt "Requires PHP: 8.2" - the floor has to run green.
+        # The plugin's PHP floor.
         - wp: "latest"
           php: "8.2"
-        # .wp-env.json phpVersion - parity with local development.
+        # Matches .wp-env.json.
         - wp: "latest"
           php: "8.3"
-        # Top of the PHP range the unit-test matrix already covers.
         - wp: "latest"
           php: "8.4"
-        # One older WordPress, pinned to an exact build so the leg is reproducible.
         - wp: "7.0.2"
           php: "8.3"
-        # Development WordPress, for early warning on upstream core changes.
-        # "master", not "trunk": the WordPress/WordPress mirror has no `trunk`
-        # ref, despite the example in the @wordpress/env README.
+        # "master" because the WordPress/WordPress mirror has no `trunk`.
         - wp: "master"
           php: "8.3"
 
     env:
-      # wp-env reads this on every invocation (start, run, stop), so it is set
-      # for the whole job rather than written into .wp-env.override.json - the
-      # override file is owned by tests/bin/set-core-version.js.
+      # Not written to .wp-env.override.json, which set-core-version.js owns.
       WP_ENV_PHP_VERSION: "${{ matrix.php }}"
 
     steps:
@@ -68,11 +57,9 @@ jobs:
     - name: "Install npm dependencies"
       run: "npm ci"
 
-    # Only chromium: playwright.config.ts defines a single browser project.
     - name: "Install the Playwright browser"
       run: "npx playwright install --with-deps chromium"
 
-    # Writes .wp-env.override.json for a pinned version; "latest" deletes it.
     - name: "Pin the WordPress core version"
       env:
         APS_WP_VERSION: "${{ matrix.wp }}"
@@ -80,13 +67,11 @@ jobs:
         npm run test:e2e:core-version -- "${APS_WP_VERSION}"
         cat .wp-env.override.json || echo "No override written: latest stable."
 
-    # First run on a fresh runner pulls the Docker images and downloads core.
     - name: "Start wp-env"
       id: wp-env
       timeout-minutes: 30
       run: "npm run env:start"
 
-    # Cheap, and it puts the versions actually under test in the job log.
     - name: "Report the environment under test"
       run: |
         npx wp-env run tests-cli -- wp core version
@@ -95,13 +80,8 @@ jobs:
     - name: "Browser suite"
       run: "npm run test:e2e"
 
-    # Sequential with the browser suite on purpose: both target the tests
-    # instance on :8889 and the Playwright global setup wipes all posts.
-    #
-    # It still runs when the browser suite fails - the group seeds and tears
-    # down its own posts, so it is independent signal, and a matrix leg costs a
-    # cold image pull to repeat. It does NOT run when wp-env never came up,
-    # which would only produce guaranteed-fail noise.
+    # After the browser suite, whose setup wipes all posts. Still runs if that
+    # suite fails, but not if wp-env never started.
     - name: "WP-CLI regression group"
       if: ${{ !cancelled() && steps.wp-env.outcome == 'success' }}
       run: "npm run test:e2e:cli"
@@ -113,10 +93,7 @@ jobs:
         mkdir -p artifacts
         npx wp-env run tests-cli -- cat /var/www/html/wp-content/debug.log > artifacts/debug.log
 
-    # WP_ARTIFACTS_PATH (playwright.config.ts) is <repo>/artifacts, and
-    # outputDir is artifacts/test-results - traces, screenshots and videos.
-    # Authentication state lives in playwright/.auth/ and is deliberately not
-    # uploaded.
+    # Do not upload playwright/.auth/: it holds session cookies.
     - name: "Upload failure artifacts"
       if: failure()
       uses: "actions/upload-artifact@v4"

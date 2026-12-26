@@ -1,9 +1,6 @@
 /**
- * Pins the 0.3.12 front-end privacy rule enforced by `Frontend\AccessGuard`.
- *
- * A visitor who cannot view archived content gets a hard 404 on a singular
- * archived post — the response status, not merely different markup — while a
- * privileged user still gets the post.
+ * A visitor who cannot view archived content gets a 404, not just different
+ * markup.
  */
 
 /**
@@ -22,12 +19,7 @@ import {
 	uniqueTitle,
 } from '../../config/seed';
 
-/**
- * Seed a published post, archive it, and hand back its permalink.
- *
- * @param requestUtils Admin request utils.
- * @param created      Id sink for teardown.
- */
+/** Seed an archived post and return its permalink. */
 async function seedArchived(
 	requestUtils: Parameters< typeof archivePost >[ 0 ],
 	created: number[]
@@ -79,7 +71,6 @@ test.describe( 'frontend: archived access guard (logged out)', () => {
 		const response = await page.goto( link );
 
 		expect( response?.status() ).toBe( 404 );
-		// The status alone could still be paired with leaked content.
 		await expect( page.getByText( title ) ).toHaveCount( 0 );
 	} );
 
@@ -94,8 +85,6 @@ test.describe( 'frontend: archived access guard (logged out)', () => {
 		} );
 		created.push( post.id );
 
-		// Control: proves the 404 above comes from the archive transition and
-		// not from a bad permalink or an unpublished seed.
 		const response = await page.goto( post.link );
 
 		expect( response?.status() ).toBe( 200 );

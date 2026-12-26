@@ -1,22 +1,6 @@
 /**
- * Pins the published recipe for making archived content publicly readable.
- *
- * The plugin's readme documents three filters for this:
- *
- *   add_filter( 'aps_status_arg_public', '__return_true' );
- *   add_filter( 'aps_status_arg_private', '__return_false' );
- *   add_filter( 'aps_status_arg_exclude_from_search', '__return_false' );
- *
- * That worked in 0.3.x, where front-end visibility came entirely from the
- * registered status arguments. 0.4.0 added `Frontend\AccessGuard`, which
- * independently re-checks the view capability on `template_redirect` — and
- * because a logged-out visitor holds no capabilities at all, it silently
- * overrode the recipe with a 404 that no filter could lift. The guard now
- * stands down when the status is registered public.
- *
- * Both directions are asserted: with the recipe off, anonymous visitors are
- * still refused (the guard has not been defanged); with it on, the documented
- * behaviour works.
+ * The readme's recipe for publicly readable archives works, and visitors are
+ * refused without it.
  */
 
 /**
@@ -40,7 +24,6 @@ import {
 } from '../../config/seed';
 
 test.describe( 'frontend: publicly readable archived content', () => {
-	// Anonymous: no cookies, no stored authentication.
 	test.use( { storageState: { cookies: [], origins: [] } } );
 
 	const created: number[] = [];

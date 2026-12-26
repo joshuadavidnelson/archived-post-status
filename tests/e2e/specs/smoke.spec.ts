@@ -13,9 +13,6 @@ import {
 	storageStatePath,
 } from '../config/roles';
 
-/**
- * Plugin file as WordPress reports it on the plugins screen.
- */
 const PLUGIN_FILE = 'archived-post-status/archived-post-status.php';
 
 test.describe( 'e2e harness smoke', () => {

@@ -1,19 +1,9 @@
 #!/usr/bin/env bash
-#
-# WP-CLI regression group for the 0.4.0 release.
-#
-# Runs `wp post archive` / `wp post unarchive` inside the wp-env tests container
-# and asserts on BOTH the command exit code and the post status read back with
-# `wp post get`. Exits non-zero if any assertion fails.
+# WP-CLI tests for `wp post archive` and `wp post unarchive`.
 #
 # Usage:
 #   npm run test:e2e:cli
 #   APS_CLI_CONTAINER=cli ./tests/e2e/cli/run.sh   # run against the dev site
-#
-# Fixtures used (see tests/e2e/fixtures/, all reset on exit):
-#   aps_test_cap_filter_enabled         archive/unarchive capability -> manage_options
-#   aps_test_restrict_statuses_enabled  archivable statuses -> publish only
-#
 set -uo pipefail
 
 REPO_ROOT="$( cd "$( dirname "${BASH_SOURCE[0]}" )/../../.." && pwd )"
@@ -28,22 +18,16 @@ if [ ! -x "${WP_ENV}" ]; then
 	exit 1
 fi
 
-# An explicit template rather than `mktemp -t <prefix>`: BSD mktemp (macOS)
-# appends the random suffix itself, but GNU coreutils (every Linux CI runner)
-# rejects a template with no X's outright.
+# Not `mktemp -t <prefix>`: GNU mktemp needs X's in the template.
 STDERR_FILE="$( mktemp "${TMPDIR:-/tmp}/aps-cli-stderr.XXXXXX" )"
-# Created ids are recorded in a file rather than an array: `create_post` is
-# called from a command substitution, and an array append inside that subshell
-# would never reach this process.
+# A file, because `create_post` runs in a subshell.
 CREATED_IDS_FILE="$( mktemp "${TMPDIR:-/tmp}/aps-cli-ids.XXXXXX" )"
 PASSED=0
 FAILED=0
 
-# ---------------------------------------------------------------------------
 # Harness
-# ---------------------------------------------------------------------------
 
-# Run a `wp` command in the container. Sets WP_EXIT / WP_OUT / WP_ERR.
+# Sets WP_EXIT, WP_OUT and WP_ERR.
 run_wp() {
 	WP_OUT="$( "${WP_ENV}" run "${CONTAINER}" -- wp "$@" 2>"${STDERR_FILE}" )"
 	WP_EXIT=$?
@@ -100,7 +84,6 @@ assert_contains() {
 	esac
 }
 
-# Echo a post's current status.
 post_status() {
 	"${WP_ENV}" run "${CONTAINER}" -- wp post get "$1" --field=post_status 2>/dev/null
 }
@@ -109,7 +92,7 @@ assert_status() {
 	assert_eq "$1" "$( post_status "$2" )" "$3"
 }
 
-# Create a post and remember it for teardown. Echoes the new id.
+# Echoes the new id.
 create_post() {
 	local status="$1" title="$2" id
 
@@ -121,12 +104,7 @@ create_post() {
 	echo "${id}"
 }
 
-# Create N posts in ONE container call and remember them for teardown.
-# Echoes the new ids, comma separated.
-#
-# The progress-bar branch of CommandRunner only engages above 20 ids, so that
-# case needs 21 posts; created one at a time that would cost ~25s of Docker
-# startup on its own.
+# Create N posts in one container call. Echoes the ids, comma separated.
 create_posts() {
 	local count="$1" status="$2" title="$3" ids
 
@@ -146,7 +124,7 @@ create_posts() {
 	echo "${ids}"
 }
 
-# Echo how many of the given (comma-separated) ids carry the archived status.
+# Count how many of the given ids are archived.
 count_archived() {
 	"${WP_ENV}" run "${CONTAINER}" -- wp eval "
 		\$archived = 0;
@@ -178,9 +156,7 @@ cleanup() {
 	done <"${CREATED_IDS_FILE}"
 
 	if [ ${#ids[@]} -gt 0 ]; then
-		# One `wp eval` rather than `wp post delete <ids>`: WP-CLI aborts the
-		# whole batch on the first id it cannot delete, which would strand the
-		# rest. Teardown has to be tolerant.
+		# `wp post delete <ids>` stops at the first id it cannot delete.
 		local csv
 		csv="$( IFS=,; echo "${ids[*]}" )"
 
@@ -197,16 +173,13 @@ section() {
 	printf '\n%s\n' "$1"
 }
 
-# ---------------------------------------------------------------------------
-# 1. `--user` respects aps_default_archive_capability (the A6/A7 class)
-# ---------------------------------------------------------------------------
+# 1. `--user` respects aps_default_archive_capability
 
 section '1. capability filter is enforced for an authenticated CLI user'
 
 POST_CAP_OK="$( create_post publish 'CLI cap allowed' )"
 POST_CAP_DENIED="$( create_post publish 'CLI cap denied' )"
 
-# Stock capability (edit_others_posts): the editor is allowed.
 run_wp post archive "${POST_CAP_OK}" --user="${EDITOR_LOGIN}"
 assert_exit 0 'editor archives with the default capability'
 assert_status archive "${POST_CAP_OK}" 'post is archived'
@@ -219,20 +192,16 @@ assert_exit_nonzero 'editor is refused once the capability is filtered'
 assert_contains "${WP_ERR}" 'does not have capability to archive' 'refusal names the capability check'
 assert_status publish "${POST_CAP_DENIED}" 'refused post keeps its status'
 
-# The unarchive capability filter is enforced on the same terms.
 run_wp post unarchive "${POST_CAP_OK}" --user="${EDITOR_LOGIN}"
 assert_exit_nonzero 'editor is refused unarchive once the capability is filtered'
 assert_contains "${WP_ERR}" 'does not have capability to unarchive' 'refusal names the unarchive check'
 assert_status archive "${POST_CAP_OK}" 'refused post is still archived'
 
-# ---------------------------------------------------------------------------
-# 2. Anonymous CLI bypasses the capability gate (documented behaviour)
-# ---------------------------------------------------------------------------
+# 2. Anonymous CLI bypasses the capability check
 
 section '2. anonymous CLI bypasses the capability gate'
 
-# The filter from section 1 is still on, so this only passes if the gate really
-# is skipped when there is no current user (Command::capability_check()).
+# The filter from section 1 is still on.
 run_wp post archive "${POST_CAP_DENIED}"
 assert_exit 0 'anonymous CLI archives despite the manage_options filter'
 assert_status archive "${POST_CAP_DENIED}" 'post is archived'
@@ -243,9 +212,7 @@ assert_status publish "${POST_CAP_DENIED}" 'post is restored to its previous sta
 
 delete_option aps_test_cap_filter_enabled
 
-# ---------------------------------------------------------------------------
 # 3. Multiple ids in one invocation
-# ---------------------------------------------------------------------------
 
 section '3. multi-id invocation'
 
@@ -266,22 +233,13 @@ assert_status publish "${MULTI_ONE}" 'first post restored to publish'
 assert_status draft "${MULTI_TWO}" 'second post restored to draft'
 assert_status pending "${MULTI_THREE}" 'third post restored to pending'
 
-# ---------------------------------------------------------------------------
-# 3b. The exit status reflects ANY failed item, at any batch size
-#
-# CommandRunner::run() accumulates the per-item status with max(), so the exit
-# code is independent of ordering and of which output branch ran. Both cases
-# below exited 0 before that fix (phase-2b Finding 1); the >20-id case is the
-# more dangerous one, because ordering cannot rescue it.
-# ---------------------------------------------------------------------------
+# 3b. Any failed item makes the exit status non-zero, at any batch size
 
 section '3b. exit status reflects any failed item'
 
 MIXED_FAIL="$( create_post publish 'CLI mixed failing' )"
 MIXED_OK="$( create_post publish 'CLI mixed ok' )"
 
-# An already-archived post is the cheapest deterministic failure: ArchiveCommand
-# rejects it before any capability work.
 run_wp post archive "${MIXED_FAIL}"
 assert_exit 0 'seed: the failing id is archived up front'
 
@@ -290,8 +248,7 @@ assert_exit_nonzero 'a batch whose FIRST item fails exits non-zero'
 assert_contains "${WP_ERR}" 'is already archived' 'the failure is reported'
 assert_status archive "${MIXED_OK}" 'the later valid id is still archived'
 
-# Above the count limit the per-post emit is replaced by a progress bar. The
-# exit code must survive that swap.
+# Above 20 ids, a progress bar replaces the per-post output.
 BULK_IDS="$( create_posts 21 publish 'CLI bulk' )"
 BULK_FAIL="${BULK_IDS%%,*}"
 
@@ -304,9 +261,7 @@ assert_exit_nonzero 'a 21-id batch containing one failure exits non-zero'
 assert_eq '' "${WP_OUT}" 'per-post output is suppressed above the count limit'
 assert_eq 21 "$( count_archived "${BULK_IDS}" )" 'every valid id in the large batch is archived'
 
-# ---------------------------------------------------------------------------
 # 4. --force skips the archivable-status whitelist
-# ---------------------------------------------------------------------------
 
 section '4. --force'
 
@@ -325,14 +280,11 @@ assert_status archive "${FORCE_POST}" 'forced post is archived'
 
 delete_option aps_test_restrict_statuses_enabled
 
-# An already-archived post is refused before any capability work.
 run_wp post archive "${FORCE_POST}"
 assert_exit_nonzero 'archiving an archived post is refused'
 assert_contains "${WP_ERR}" 'is already archived' 'refusal says the post is already archived'
 
-# ---------------------------------------------------------------------------
 # 5. --status overrides the restored status on unarchive
-# ---------------------------------------------------------------------------
 
 section '5. --status on unarchive'
 
@@ -345,9 +297,7 @@ run_wp post unarchive "${STATUS_POST}" --status=draft
 assert_exit 0 'unarchive with --status succeeds'
 assert_status draft "${STATUS_POST}" '--status wins over the recorded previous status'
 
-# ---------------------------------------------------------------------------
-# 6. --defer-term-counting runs, and always restores term counting
-# ---------------------------------------------------------------------------
+# 6. --defer-term-counting always restores term counting
 
 section '6. --defer-term-counting'
 
@@ -361,9 +311,7 @@ run_wp post unarchive "${DEFER_POST}" --defer-term-counting
 assert_exit 0 '--defer-term-counting unarchives the post'
 assert_status publish "${DEFER_POST}" 'deferred-counting post is restored'
 
-# The try/finally guardrail can only be observed inside the process that set the
-# flag, so the two cases below run the command object directly under `wp eval`.
-# `wp_defer_term_counting()` with no argument returns the current state.
+# The flag is only visible inside the process that set it, hence `wp eval`.
 DEFER_SUCCESS_POST="$( create_post publish 'CLI defer success' )"
 
 run_wp eval "
@@ -392,14 +340,7 @@ assert_exit 0 'eval harness ran for the failure path'
 assert_eq '{"success":false,"deferred":false}' "${WP_OUT}" 'term counting is restored after a failed archive'
 assert_status publish "${DEFER_FAILURE_POST}" 'vetoed post keeps its status'
 
-# ---------------------------------------------------------------------------
-# 7. Unsupported post type is rejected before any other validation
-#
-# `attachment` is public but excluded from `aps_get_supported_post_types()`
-# by default (SupportedPostTypes::all()'s `aps_excluded_post_types` filter),
-# so it is the cheapest post type that is real yet unsupported — no CPT
-# registration needed.
-# ---------------------------------------------------------------------------
+# 7. Unsupported post type is rejected first
 
 section '7. unsupported post type gate'
 
@@ -417,8 +358,6 @@ run_wp post unarchive "${UNSUPPORTED_POST}"
 assert_exit_nonzero 'unarchive refuses an unsupported post type'
 assert_contains "${WP_ERR}" 'is not a supported post type' 'refusal names the post-type check'
 assert_status inherit "${UNSUPPORTED_POST}" 'refused post keeps its status'
-
-# ---------------------------------------------------------------------------
 
 section "Result: ${PASSED} passed, ${FAILED} failed."
 

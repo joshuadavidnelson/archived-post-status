@@ -1,8 +1,3 @@
-/**
- * Pins that an anonymous visitor's `/feed/` omits archived posts. Exercises
- * the archived status's `public => false` registration in
- * `PostStatus::status_args()`.
- */
 
 /**
  * WordPress dependencies
@@ -50,8 +45,7 @@ test.describe( 'frontend: archived posts are excluded from the site feed', () =>
 		const response = await page.goto( '/feed/' );
 		const body = ( await response?.text() ) ?? '';
 
-		// The control post proves the feed body was actually fetched, so the
-		// absence assertion below cannot pass vacuously.
+		// Proves the feed rendered.
 		expect( body ).toContain( visibleTitle );
 		expect( body ).not.toContain( hiddenTitle );
 	} );

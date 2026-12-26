@@ -1,15 +1,4 @@
-/**
- * Pins the settings bridge for read-only mode.
- *
- * `Settings\HookAdapter` maps the stored `aps_settings['is_read_only']` value
- * onto the `aps_is_read_only` filter at a priority below the default 10, so a
- * site's own filter sees the stored value and has the final say, and wires
- * `Settings\Store::flush_cache()` to the option's add/update/delete hooks so an
- * external write is picked up without any cache-clearing hack at the call site.
- *
- * Both observable consequences of the setting are asserted: the editor guard and
- * the server-side removal of edit affordances on archived rows.
- */
+/** The stored read-only setting takes effect on the next request. */
 
 /**
  * WordPress dependencies
@@ -63,15 +52,12 @@ test.describe( 'settings: read-only mode', () => {
 		created.push( post.id );
 		await archivePost( requestUtils, post.id );
 
-		// Default (no stored setting): read-only is on.
 		let response = await page.goto( editUrl( post.id ) );
 		expect( response?.status() ).toBe( 500 );
 		await expect( page.locator( 'body' ) ).toContainText(
 			READ_ONLY_MESSAGE
 		);
 
-		// Stored false: the very next request behaves differently — no cache
-		// bust, no restart.
 		await setPluginSettings( requestUtils, false );
 		response = await page.goto( editUrl( post.id ) );
 		expect( response?.status() ).toBe( 200 );
@@ -79,7 +65,6 @@ test.describe( 'settings: read-only mode', () => {
 			READ_ONLY_MESSAGE
 		);
 
-		// Stored true: back to blocked.
 		await setPluginSettings( requestUtils, true );
 		response = await page.goto( editUrl( post.id ) );
 		expect( response?.status() ).toBe( 500 );
@@ -101,10 +86,6 @@ test.describe( 'settings: read-only mode', () => {
 		created.push( post.id );
 		await archivePost( requestUtils, post.id );
 
-		// Read-only on (default): PostEditorGuard denies edit_post on the
-		// archived row, so core renders the title as plain text — no
-		// row-title link, no Edit or Quick Edit actions. This replaced the
-		// old client-side edit-screen.js DOM stripping.
 		await admin.visitAdminPage(
 			'edit.php',
 			postListQuery( { postStatus: 'archive' } )
@@ -126,10 +107,7 @@ test.describe( 'settings: read-only mode', () => {
 	} );
 
 	test( 'an external update_option is visible to Store within the same request', async () => {
-		// The browser assertions above cross a process boundary, where a stale
-		// in-memory cache could never show up. This one runs the write and both
-		// reads inside a single PHP process, which is the only place
-		// Store::flush_cache() can actually be observed.
+		// A stale in-memory cache only shows within a single PHP process.
 		const result = await wpCli( [
 			'eval',
 			'$before = \\ArchivedPostStatus\\Settings\\Store::get( "is_read_only" );' +

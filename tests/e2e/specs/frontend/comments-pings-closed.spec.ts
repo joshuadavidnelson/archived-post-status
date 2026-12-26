@@ -1,11 +1,4 @@
-/**
- * Pins the 0.3.12 rule that archiving closes discussion on a post.
- *
- * `Archive\ArchiveOperation::perform()` writes `comment_status` and
- * `ping_status` to `closed` as part of the same `wp_update_post()` call that
- * moves the status, and the pre-archive values are snapshotted into archive meta
- * so unarchiving can restore them.
- */
+/** Archiving closes discussion and records the earlier settings. */
 
 /**
  * WordPress dependencies
@@ -24,9 +17,6 @@ import {
 	uniqueTitle,
 } from '../../config/seed';
 
-/**
- * The comment form rendered by the theme's post-comments-form block.
- */
 const COMMENT_FORM = 'form.comment-form';
 
 test.describe( 'frontend: archiving closes comments and pings', () => {
@@ -71,9 +61,7 @@ test.describe( 'frontend: archiving closes comments and pings', () => {
 
 		const after = await archivePost( requestUtils, post.id );
 
-		// The listener records the pre-archive object, not a re-read (contract
-		// C3) — so the snapshot must be `open`, not the `closed` the same
-		// update just wrote.
+		// The meta records the values from before archiving.
 		expect( after.meta.comment_status ).toBe( 'open' );
 		expect( after.meta.ping_status ).toBe( 'open' );
 		expect( after.meta.previous_status ).toBe( 'publish' );

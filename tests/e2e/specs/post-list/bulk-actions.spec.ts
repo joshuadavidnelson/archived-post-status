@@ -1,19 +1,4 @@
-/**
- * Pins the 0.4.0 bulk archive / unarchive flow.
- *
- * `Admin\BulkActionHandler` keeps going after a per-item failure and buckets the
- * reason (`aps_locked`, `denied`, `not_found`, `wrong_status`);
- * `Admin\BulkActionResult` puts the counts on the redirect URL, including a
- * single aggregate `aps_skipped`; `Admin\NoticeBuilder` renders ONE skip notice led
- * by that total and broken down by reason, plus the success line with its Undo
- * link.
- *
- * The `invalid` bucket was deleted in 0.4.0 — no notice and no query arg may
- * reintroduce it.
- *
- * Counters are read off the redirect `Location` header rather than the address
- * bar; see `applyBulkAction()` for why.
- */
+/** Bulk archive and unarchive: per-item skips, notices and Undo. */
 
 /**
  * WordPress dependencies
@@ -54,23 +39,11 @@ import {
 import type { PostTypeUnderTest } from '../../config/seed';
 import { pluginStrings } from '../../config/strings';
 
-/**
- * A post created during a test, tagged with the REST base `deletePosts()`
- * needs to remove it again. The two tests that loop {@link POST_TYPES} seed
- * more than one type into the same `created` array, so a single hardcoded
- * base would silently fail to delete anything but `post`.
- */
 interface CreatedPost {
 	id: number;
 	type: PostTypeUnderTest[ 'restBase' ];
 }
 
-/**
- * Delete every tracked post, grouped by REST base.
- *
- * @param requestUtils Admin request utils.
- * @param posts        Posts pushed onto the describe block's `created` array.
- */
 async function deleteCreated(
 	requestUtils: Parameters< typeof deletePosts >[ 0 ],
 	posts: CreatedPost[]
@@ -88,12 +61,7 @@ async function deleteCreated(
 	);
 }
 
-/**
- * Assert that nothing reintroduces the `invalid` bucket deleted in 0.4.0.
- *
- * @param page   Page under test.
- * @param params Redirect query args returned by the bulk action.
- */
+/** The `invalid` bucket was removed in 0.4.0. */
 async function expectNoInvalidBucket(
 	page: Page,
 	params: URLSearchParams
@@ -126,17 +94,6 @@ test.describe( 'post list: bulk actions', () => {
 		] );
 	} );
 
-	// The two tests below loop every {@link POST_TYPES} entry: both the
-	// dropdown option (`PostList::bulk_actions()`) and the handler
-	// (`BulkActionHandler::handle()`) are wired per post type via
-	// `bulk_actions-edit-{type}` / `handle_bulk_actions-edit-{type}`
-	// (src/Admin/PostList.php::hooks()) — a registration loop that only
-	// wired `post` would leave `page`/`book` with no bulk Archive/Unarchive
-	// option at all, or an option that silently does nothing on submit.
-	// Together the two tests exercise both directions of that wiring: this
-	// one covers the Archive branch (dropdown option + handler) plus Undo,
-	// which round-trips back through the Unarchive handler via a GET link
-	// rather than the dropdown.
 	for ( const postType of POST_TYPES ) {
 		test( `${ postType.label }: bulk Archive archives every selected post and offers Undo`, async ( {
 			admin,
@@ -169,7 +126,7 @@ test.describe( 'post list: bulk actions', () => {
 				noticeWith( page, strings.archived_notice_many )
 			).toBeVisible();
 			expect( params.get( 'archived' ) ).toBe( '2' );
-			// The form submits ids in list-table order, so compare as a set.
+			// Ids arrive in list-table order.
 			expect(
 				params.get( 'ids' )?.split( ',' ).map( Number ).sort()
 			).toEqual( [ first.id, second.id ].sort() );
@@ -182,7 +139,6 @@ test.describe( 'post list: bulk actions', () => {
 				).toBe( ARCHIVED_STATUS_SLUG );
 			}
 
-			// Undo restores the status each post held before archiving.
 			const undo = noticeLocator( page ).getByRole( 'link', {
 				name: strings.undo_label,
 			} );
@@ -205,12 +161,6 @@ test.describe( 'post list: bulk actions', () => {
 		} );
 	}
 
-	// The Unarchive-branch counterpart to the Archive test above: reaches
-	// the archived-view dropdown's Unarchive option directly (rather than
-	// Undo's GET link), and additionally pins that each post restores its
-	// OWN previous status rather than a shared default — a check that has
-	// nothing to do with post type but is cheap to keep per-type since the
-	// loop is already here for the wiring proof.
 	for ( const postType of POST_TYPES ) {
 		test( `${ postType.label }: bulk Unarchive restores every selected post`, async ( {
 			admin,
@@ -251,7 +201,6 @@ test.describe( 'post list: bulk actions', () => {
 			expect( params.get( 'unarchived' ) ).toBe( '2' );
 			await expectNoInvalidBucket( page, params );
 
-			// Each post returns to its own previous status, not a shared default.
 			expect(
 				( await postState( requestUtils, published.id ) ).post_status
 			).toBe( 'publish' );
@@ -261,18 +210,6 @@ test.describe( 'post list: bulk actions', () => {
 		} );
 	}
 
-	// Deliberately NOT parameterized over POST_TYPES from here down: every
-	// bucket below (locked / denied / wrong_status / the aggregate) is
-	// decided by BulkActionHandler::process_archive_post() /
-	// process_unarchive_post(), and neither branches on post type —
-	// wp_check_post_lock(), ArchiveCapability::can_archive(),
-	// get_post_status() and ArchivableStatuses::includes() all take a bare
-	// post id, nothing type-shaped. The one thing that DOES vary per type —
-	// whether handle_bulk_actions-edit-{type} is wired at all — is already
-	// proven by the two loops above, which exercise both the Archive and
-	// Unarchive branches for every {@link POST_TYPES} entry. Looping the
-	// bucket tests too would re-prove that same wiring three more times per
-	// test for no additional signal.
 	test( 'a post locked by another user lands in the locked bucket', async ( {
 		admin,
 		page,
@@ -296,9 +233,7 @@ test.describe( 'post list: bulk actions', () => {
 		await admin.visitAdminPage( 'edit.php', postListQuery() );
 		await selectRows( page, [ free.id, locked.id ] );
 
-		// Lock after selecting: core hides the checkbox on rows it already
-		// renders as locked, and "somebody started editing between select and
-		// apply" is the race this bucket exists for.
+		// Lock after selecting: core hides the checkbox on locked rows.
 		await lockPost( requestUtils, locked.id, users.aps_editor );
 
 		const params = await applyBulkAction( page, 'archive' );
@@ -352,8 +287,7 @@ test.describe( 'post list: bulk actions', () => {
 			{ id: denied.id, type: 'posts' }
 		);
 
-		// Per-post denial: the screen-level gate in BulkActionHandler::handle()
-		// still passes, so the batch runs and exactly one item is skipped.
+		// Denying one post lets the screen-level check pass.
 		await setFixtures( requestUtils, {
 			[ FIXTURE_TOGGLES.deniedPostId ]: denied.id,
 		} );
@@ -399,7 +333,6 @@ test.describe( 'post list: bulk actions', () => {
 			{ id: draft.id, type: 'posts' }
 		);
 
-		// `aps_archivable_statuses` narrowed to publish only.
 		await setFixtures( requestUtils, {
 			[ FIXTURE_TOGGLES.restrictStatuses ]: true,
 		} );
@@ -459,9 +392,7 @@ test.describe( 'post list: bulk actions', () => {
 		await admin.visitAdminPage( 'edit.php', postListQuery() );
 		await selectRows( page, [ ok.id, locked.id, denied.id, missing.id ] );
 
-		// Both mutations land after the checkboxes are ticked: the form still
-		// submits the ids, which is exactly the "state changed between select
-		// and dispatch" case these buckets exist for.
+		// Change the posts after selecting, before applying.
 		await lockPost( requestUtils, locked.id, users.aps_editor );
 		await deletePosts( requestUtils, [ missing.id ] );
 
@@ -481,14 +412,6 @@ test.describe( 'post list: bulk actions', () => {
 		await expectNoInvalidBucket( page, params );
 	} );
 
-	// The Undo tests in the per-post-type loop at the top of this file only
-	// exercise an all-succeeded batch. `BulkActionResult::record()` — the
-	// only method that appends to the id list the Undo link is built from —
-	// is called exclusively on the success path; every skip bucket
-	// (`record_denied()`, `record_locked()`, etc.) deliberately does not
-	// touch it. This test pins that contract end to end: a batch with one
-	// skipped item must produce an Undo link carrying ONLY the ids that
-	// were actually archived, and clicking it must reverse only those.
 	test( 'Undo after a mixed batch restores only the items that were actually archived', async ( {
 		admin,
 		page,
@@ -512,8 +435,6 @@ test.describe( 'post list: bulk actions', () => {
 			{ id: denied.id, type: 'posts' }
 		);
 
-		// Per-post denial: the screen-level gate still passes, so the batch
-		// runs and exactly one of the three selected items is skipped.
 		await setFixtures( requestUtils, {
 			[ FIXTURE_TOGGLES.deniedPostId ]: denied.id,
 		} );
@@ -541,9 +462,6 @@ test.describe( 'post list: bulk actions', () => {
 		} );
 		await expect( undo ).toBeVisible();
 
-		// Read the Undo link's own `ids` before clicking it: the denied
-		// post's id must never appear here, regardless of what clicking the
-		// link goes on to do.
 		const undoHref = await undo.getAttribute( 'href' );
 		if ( ! undoHref ) {
 			throw new Error( 'The Undo link had no href.' );
@@ -568,7 +486,6 @@ test.describe( 'post list: bulk actions', () => {
 			noticeWith( page, strings.unarchived_notice_many )
 		).toBeVisible();
 
-		// Undo reversed exactly the two posts it archived...
 		expect(
 			( await postState( requestUtils, first.id ) ).post_status
 		).toBe( 'publish' );
@@ -576,8 +493,6 @@ test.describe( 'post list: bulk actions', () => {
 			( await postState( requestUtils, second.id ) ).post_status
 		).toBe( 'publish' );
 
-		// ...and the skipped post is exactly where the failed archive
-		// attempt left it — never touched by the archive OR by Undo.
 		expect(
 			( await postState( requestUtils, denied.id ) ).post_status
 		).toBe( 'publish' );
