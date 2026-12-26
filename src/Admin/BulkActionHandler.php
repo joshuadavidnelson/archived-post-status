@@ -16,7 +16,7 @@ use ArchivedPostStatus\Archive\ArchiveAction;
  * redirect URL for the post-list refresh.
  *
  * Per-item failures are bucketed by reason into a {@see BulkActionResult} and
- * surfaced through the redirect URL for {@see NoticeBuilder} to render. The
+ * surfaced through the redirect URL for {@see Notices} to render. The
  * loop continues on every per-item failure; only the outer gate at
  * {@see handle()} entry aborts the batch.
  *
@@ -132,7 +132,7 @@ final class BulkActionHandler {
 		$cap = $action->capability_function();
 
 		if ( ! $cap( $post_id ) ) {
-			$result->record_denied( $post_id );
+			$result->record_denied();
 			return;
 		}
 
@@ -144,12 +144,12 @@ final class BulkActionHandler {
 		$status = get_post_status( $post_id );
 
 		if ( false === $status ) {
-			$result->record_not_found( $post_id );
+			$result->record_not_found();
 			return;
 		}
 
 		if ( ! ArchivableStatuses::includes( (string) $status ) ) {
-			$result->record_wrong_status( $post_id );
+			$result->record_wrong_status();
 			return;
 		}
 
@@ -157,7 +157,7 @@ final class BulkActionHandler {
 			// Refused by a status change since the pre-check, the
 			// aps_pre_archive_post filter, or a failed wp_update_post.
 			// wrong_status is the closest bucket.
-			$result->record_wrong_status( $post_id );
+			$result->record_wrong_status();
 			return;
 		}
 
@@ -177,7 +177,7 @@ final class BulkActionHandler {
 		$cap = $action->capability_function();
 
 		if ( ! $cap( $post_id ) ) {
-			$result->record_denied( $post_id );
+			$result->record_denied();
 			return;
 		}
 
@@ -189,7 +189,7 @@ final class BulkActionHandler {
 		if ( ! $action->perform( $post_id ) ) {
 			// Missing post, not archived, or a rejected write — indistinguishable
 			// without a second DB hit, so bucket as the most common cause.
-			$result->record_wrong_status( $post_id );
+			$result->record_wrong_status();
 			return;
 		}
 

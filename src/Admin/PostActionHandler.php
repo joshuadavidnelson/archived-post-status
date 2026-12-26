@@ -13,7 +13,7 @@ use ArchivedPostStatus\Hooks\HookDescriptor;
  * Handles the single-post archive/unarchive admin actions
  * (`?action=archive|unarchive&post={id}`).
  *
- * The row-action links `RowActionPolicy` builds point here. Failure is
+ * The row-action links `PostList::row_actions()` builds point here. Failure is
  * user-facing: every guard that rejects the request does so via `wp_die()`
  * with an explanatory message, unlike the bulk path on `BulkActionHandler`,
  * which accumulates per-item outcomes into a `BulkActionResult` instead of

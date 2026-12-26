@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 
 use ArchivedPostStatus\Archive\ArchivableStatuses;
 use ArchivedPostStatus\Archive\ArchiveAction;
+use ArchivedPostStatus\Archive\ReadOnlyPolicy;
 use ArchivedPostStatus\Contracts\HookableInterface;
 use ArchivedPostStatus\Hooks\HookDescriptor;
 use ArchivedPostStatus\Hooks\HookLoader;
@@ -157,10 +158,11 @@ final class PostList implements HookableInterface {
 	}
 
 	/**
-	 * Add an Unarchive & Archive link to the post row actions.
+	 * Add the Archive or Unarchive row action.
 	 *
-	 * Registered unconditionally rather than per post type, so per-post-type
-	 * filtering happens at call time in {@see RowActionPolicy::for_post()}.
+	 * An archived row offers Unarchive whatever its post type. It loses Edit
+	 * and Quick Edit while the post is read-only, and View if the user can't
+	 * view it.
 	 *
 	 * @since 0.4.0
 	 * @param array<string, string> $actions Current post row actions (action key => HTML link).
@@ -168,6 +170,46 @@ final class PostList implements HookableInterface {
 	 * @return array<string, string>
 	 */
 	public function row_actions( array $actions, \WP_Post $post ): array {
-		return RowActionPolicy::for_post( $post, $actions );
+		$archive_cap   = ArchiveAction::Archive->capability_function();
+		$unarchive_cap = ArchiveAction::Unarchive->capability_function();
+
+		if ( aps_is_supported_post_type( $post->post_type )
+			&& ArchivableStatuses::includes( (string) $post->post_status )
+			&& $archive_cap( $post->ID ) ) {
+
+			$actions[ ArchiveAction::Archive->value ] = sprintf(
+				'<a href="%s" title="%s">%s</a>',
+				aps_get_archive_post_link( $post->ID ),
+				esc_attr( __( 'Archive this post', 'archived-post-status' ) ),
+				__( 'Archive', 'archived-post-status' )
+			);
+
+			return $actions;
+		}
+
+		if ( PostStatusValue::resolved_slug() === $post->post_status
+			&& $unarchive_cap( $post->ID ) ) {
+
+			$removed_actions = ReadOnlyPolicy::applies_to( $post )
+				? array( 'inline hide-if-no-js', 'edit' )
+				: array();
+
+			if ( ! aps_current_user_can_view( $post->ID ) ) {
+				$removed_actions[] = 'view';
+			}
+
+			foreach ( $removed_actions as $action ) {
+				unset( $actions[ $action ] );
+			}
+
+			$actions[ ArchiveAction::Unarchive->value ] = sprintf(
+				'<a href="%s" title="%s">%s</a>',
+				aps_get_unarchive_post_link( $post->ID ),
+				esc_attr( __( 'Unarchive this post', 'archived-post-status' ) ),
+				__( 'Unarchive', 'archived-post-status' )
+			);
+		}
+
+		return $actions;
 	}
 }

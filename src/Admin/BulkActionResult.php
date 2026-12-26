@@ -15,7 +15,7 @@ use ArchivedPostStatus\Archive\ArchiveAction;
  * {@see BulkActionHandler} continue a batch on per-item failure instead of
  * calling wp_die() mid-loop.
  *
- * The `aps_skipped=N` aggregate leads the combined skip notice {@see NoticeBuilder}
+ * The `aps_skipped=N` aggregate leads the combined skip notice {@see Notices}
  * renders; the individual buckets provide its per-reason breakdown.
  *
  * @since 0.4.0
@@ -64,13 +64,9 @@ final class BulkActionResult {
 	 * Record a post that was skipped because the current user lacks the
 	 * capability to perform the action on it.
 	 *
-	 * @SuppressWarnings("PHPMD.UnusedFormalParameter") -- $post_id is part of
-	 * the locked public signature; reserved for future per-id logging.
-	 *
 	 * @since 0.4.0
-	 * @param int $post_id The post ID that the capability was denied for.
 	 */
-	public function record_denied( int $post_id ): void {
+	public function record_denied(): void {
 		++$this->denied;
 	}
 
@@ -78,13 +74,9 @@ final class BulkActionResult {
 	 * Record a post that was skipped because it does not exist (deleted
 	 * between bulk-select and dispatch) or is of an unsupported post type.
 	 *
-	 * @SuppressWarnings("PHPMD.UnusedFormalParameter") -- $post_id is part of
-	 * the locked public signature; reserved for future per-id logging.
-	 *
 	 * @since 0.4.0
-	 * @param int $post_id The post ID that could not be located.
 	 */
-	public function record_not_found( int $post_id ): void {
+	public function record_not_found(): void {
 		++$this->not_found;
 	}
 
@@ -96,13 +88,9 @@ final class BulkActionResult {
 	 * Distinct from {@see record_locked()} and {@see record_denied()} so the
 	 * notice can explain the exact reason.
 	 *
-	 * @SuppressWarnings("PHPMD.UnusedFormalParameter") -- $post_id is part of
-	 * the locked public signature; reserved for future per-id logging.
-	 *
 	 * @since 0.4.0
-	 * @param int $post_id The post ID whose status disqualified it.
 	 */
-	public function record_wrong_status( int $post_id ): void {
+	public function record_wrong_status(): void {
 		++$this->wrong_status;
 	}
 
@@ -113,7 +101,7 @@ final class BulkActionResult {
 	 * buckets, an aggregate `aps_skipped=N`, and 'ids'.
 	 *
 	 * 'ids' is dropped once the count exceeds {@see MAX_IDS_IN_URL}.
-	 * {@see NoticeBuilder} already renders a count-only notice when `ids` is
+	 * {@see Notices} already renders a count-only notice when `ids` is
 	 * absent, so a capped batch degrades to that rather than risking a
 	 * URL-length redirect failure or a truncated undo link.
 	 */
@@ -149,24 +137,15 @@ final class BulkActionResult {
 		return $url;
 	}
 
-	public function count(): int             { return $this->count; }
-	public function locked(): int            { return $this->locked; }
-	public function denied_count(): int      { return $this->denied; }
-	public function not_found_count(): int   { return $this->not_found; }
-	public function wrong_status_count(): int { return $this->wrong_status; }
-
 	/**
 	 * Aggregate skip count across every reason bucket.
 	 *
 	 * @since 0.4.0
 	 */
-	public function skipped_count(): int {
+	private function skipped_count(): int {
 		return $this->locked
 			+ $this->denied
 			+ $this->not_found
 			+ $this->wrong_status;
 	}
-
-	/** @return int[] */
-	public function ids(): array { return $this->ids; }
 }
