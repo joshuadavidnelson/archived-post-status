@@ -9,6 +9,7 @@ use ArchivedPostStatus\Archive\ArchiveMeta;
 use ArchivedPostStatus\Contracts\HookableInterface;
 use ArchivedPostStatus\Hooks\HookDescriptor;
 use ArchivedPostStatus\Hooks\HookLoader;
+use ArchivedPostStatus\Status\ArchiveLabel;
 use ArchivedPostStatus\Status\PostStatusValue;
 
 /**
@@ -103,7 +104,7 @@ final class ArchiveColumn implements HookableInterface {
 		unset( $columns['date'] );
 
 		// core's print_column_headers() echoes header values as raw HTML.
-		$columns[ self::COLUMN_KEY ] = esc_html( ArchiveColumnCellRenderer::column_label() );
+		$columns[ self::COLUMN_KEY ] = esc_html( ArchiveLabel::value() );
 
 		return $columns;
 	}
@@ -132,7 +133,7 @@ final class ArchiveColumn implements HookableInterface {
 	 * Prime the user cache for the whole page of rows in one query.
 	 *
 	 * Core primes the author cache but not this plugin's separate archive-user
-	 * meta, so without this {@see ArchiveColumnCellRenderer::resolve_archive_agent_name()}'s
+	 * meta, so without this {@see self::archiver_name()}'s
 	 * `get_userdata()` runs one uncached lookup per row. Scoped to the admin
 	 * archived-list main query — the only place the archived-by cell renders —
 	 * so no other request pays for a cache_users() call with no reader.
@@ -193,11 +194,57 @@ final class ArchiveColumn implements HookableInterface {
 			$meta = new ArchiveMeta( '', 0, 0, 'closed', 'closed' );
 		}
 
-		// ArchiveColumnCellRenderer::render() already escapes its return value
-		// for HTML text context (esc_html() around both the format string and
-		// each substituted value) -- escaping it again here would double-escape
-		// and break the cell output.
-		echo ArchiveColumnCellRenderer::render( $meta ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already escaped, see comment above.
+		echo $this->cell_html( $meta ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in cell_html().
 	}
 
+	/**
+	 * Build the escaped cell HTML for an archived post's metadata.
+	 *
+	 * A post with no archive date shows a bare "Archived": it was archived
+	 * before 0.4.0 or by a direct status write.
+	 *
+	 * @since 0.4.0
+	 * @param ArchiveMeta $meta The archive metadata for the post.
+	 * @return string Escaped HTML, ready to echo as-is.
+	 */
+	private function cell_html( ArchiveMeta $meta ): string {
+		if ( ! $meta->archive_date ) {
+			return '<span>' . esc_html( ArchiveLabel::value() ) . '</span>';
+		}
+
+		// Matches the format of core's Date column.
+		$date_format = get_option( 'date_format' ) . ' \a\t ' . get_option( 'time_format' );
+		$date_time   = wp_date( $date_format, $meta->archive_date );
+
+		/* translators: %1$s: user display name */
+		$template = __( 'Archived by %1$s', 'archived-post-status' );
+
+		return sprintf(
+			'<span>' . esc_html( $template ) . '</span>'
+			. '<br><span class="aps-archive-datetime">'
+			. '%2$s'
+			. '</span>',
+			esc_html( $this->archiver_name( $meta->archive_user ) ),
+			esc_html( $date_time )
+		);
+	}
+
+	/**
+	 * Display name of the user who archived a post.
+	 *
+	 * @since 0.4.0
+	 * @param int $archive_user User ID, or 0 when archived with no user context.
+	 * @return string
+	 */
+	private function archiver_name( int $archive_user ): string {
+		if ( ! $archive_user ) {
+			/* translators: attribution shown when a post was archived with no user context (anonymous WP-CLI, cron). */
+			return _x( 'system', 'archive agent', 'archived-post-status' );
+		}
+
+		$user = get_userdata( $archive_user );
+
+		/* translators: attribution shown when the archiving user's account no longer exists. */
+		return $user ? $user->display_name : __( 'Unknown', 'archived-post-status' );
+	}
 }

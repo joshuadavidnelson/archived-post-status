@@ -5,6 +5,7 @@ namespace ArchivedPostStatus\Admin;
 // Exit if accessed directly, prevent direct access to this file.
 if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 
+use ArchivedPostStatus\Archive\ArchiveMeta;
 use ArchivedPostStatus\Contracts\HookableInterface;
 use ArchivedPostStatus\Hooks\HookDescriptor;
 
@@ -21,6 +22,14 @@ use ArchivedPostStatus\Hooks\HookDescriptor;
  * @since 0.4.0
  */
 final class ArchiveColumnSort implements HookableInterface {
+
+	/**
+	 * Alias of the joined postmeta row, prefixed so it cannot collide with a
+	 * join from core or another plugin.
+	 *
+	 * @since 0.4.0
+	 */
+	private const SORT_JOIN_ALIAS = 'aps_archive_sort';
 
 	/**
 	 * The query handle_sort() opted into meta-aware sorting for. Compared by
@@ -89,7 +98,11 @@ final class ArchiveColumnSort implements HookableInterface {
 
 		global $wpdb;
 
-		return $join . ArchiveColumnSortSql::join( $wpdb );
+		return $join
+			. ' LEFT JOIN ' . $wpdb->postmeta . ' AS ' . self::SORT_JOIN_ALIAS
+			. ' ON ( ' . self::SORT_JOIN_ALIAS . '.post_id = ' . $wpdb->posts . '.ID AND '
+			. self::SORT_JOIN_ALIAS . '.meta_key = '
+			. $wpdb->prepare( '%s )', ArchiveMeta::META_ARCHIVE_DATE );
 	}
 
 	/**
@@ -109,6 +122,10 @@ final class ArchiveColumnSort implements HookableInterface {
 			return $orderby;
 		}
 
-		return ArchiveColumnSortSql::order_by( (string) $query->get( 'order' ) );
+		$order = 'ASC' === strtoupper( (string) $query->get( 'order' ) ) ? 'ASC' : 'DESC';
+
+		// COALESCE sorts rows with no archive date to one end; `+ 0` casts the
+		// stored timestamp to a number.
+		return 'COALESCE( ' . self::SORT_JOIN_ALIAS . '.meta_value + 0, 0 ) ' . $order;
 	}
 }
