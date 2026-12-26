@@ -12,19 +12,10 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
  */
 final class ArchiveCapability {
 
-	/**
-	 * Statuses that take a post offline when it is archived, for which core
-	 * asks for `edit_published_posts`.
-	 *
-	 * @var string[]
-	 */
+	/** Statuses core guards with `edit_published_posts`. */
 	private const PUBLISHED_STATUSES = array( 'publish', 'future' );
 
-	/**
-	 * Statuses that core asks for `publish_posts` to set.
-	 *
-	 * @var string[]
-	 */
+	/** Statuses core guards with `publish_posts`. */
 	private const PUBLISHING_STATUSES = array( 'publish', 'future', 'private' );
 
 	/**
@@ -46,13 +37,9 @@ final class ArchiveCapability {
 		 * Default capability to grant ability to archive content.
 		 *
 		 * With post context the default is ownership-aware: the post's own
-		 * author needs the post type's `edit_posts` primitive, or its
-		 * `edit_published_posts` when the post is published or scheduled;
-		 * anyone else needs its `edit_others_posts`, plus
-		 * `edit_published_posts` for a published or scheduled post. Without
-		 * post context the stricter `edit_others_posts` is the default. A
-		 * capability returned here in place of the default replaces all of
-		 * these checks.
+		 * author needs `edit_posts`, anyone else `edit_others_posts`. A
+		 * published or scheduled post also needs `edit_published_posts`.
+		 * Returning another capability replaces all of these checks.
 		 *
 		 * @since 0.4.0
 		 * @param string $capability The user capability to archive content.
@@ -86,11 +73,9 @@ final class ArchiveCapability {
 		 * Default capability to grant ability to unarchive content.
 		 *
 		 * Ownership-aware like `aps_default_archive_capability`: the post's
-		 * own author needs the post type's `edit_posts` primitive, or its
-		 * `publish_posts` when unarchiving would publish, schedule or
-		 * privately publish the post; anyone else needs its
-		 * `edit_others_posts`, plus `publish_posts` in the same case. A
-		 * capability returned here in place of the default replaces all of
+		 * own author needs `edit_posts`, anyone else `edit_others_posts`.
+		 * Restoring to a published, scheduled or private status also needs
+		 * `publish_posts`. Returning another capability replaces all of
 		 * these checks.
 		 *
 		 * @since 0.4.0
@@ -115,8 +100,7 @@ final class ArchiveCapability {
 	 *
 	 * @since 0.4.0
 	 * @param \WP_Post|null $post           The post to check against; null for screen-level checks.
-	 * @param string|null   $live_primitive Primitive needed because the action changes what is
-	 *                                      published, or null when it does not.
+	 * @param string|null   $live_primitive Primitive needed to change what is published, if it changes.
 	 * @return string
 	 *
 	 * @SuppressWarnings("PHPMD.StaticAccess") -- shared post-type-primitive lookup.
@@ -136,16 +120,11 @@ final class ArchiveCapability {
 	}
 
 	/**
-	 * Whether the current user may make the change to what is published, on top
-	 * of the ownership-aware default.
-	 *
-	 * A role can edit others' drafts without being trusted to publish them or
-	 * take them down, and one ownership primitive cannot express both.
+	 * Whether the current user holds the live primitive, when one is needed.
 	 *
 	 * @since 0.4.0
 	 * @param \WP_Post|null $post           The post to check against; null for screen-level checks.
-	 * @param string|null   $live_primitive Primitive needed because the action changes what is
-	 *                                      published, or null when it does not.
+	 * @param string|null   $live_primitive Primitive needed to change what is published, if it changes.
 	 * @return bool
 	 *
 	 * @SuppressWarnings("PHPMD.StaticAccess") -- shared post-type-primitive lookup.

@@ -3,9 +3,8 @@ name: Plugin asset/readme update
 # Fallback that syncs readme.txt and .wordpress-org assets to the plugin's
 # SVN trunk for readme- or asset-only changes. Scoped to the files it ships
 # so ordinary code commits to stable do not invoke a credentialed write to
-# WordPress.org. A push that changes the readme's Stable tag is a release,
-# which deploy.yml ships (code, readme and assets) from the tag; this
-# workflow skips it, and uploads only when the guard answers skip=false.
+# WordPress.org. Pushes that change the Stable tag are releases, which
+# deploy.yml ships from the tag, so this skips them.
 # Pushes touching only docs/ trigger neither workflow.
 on:
   push:

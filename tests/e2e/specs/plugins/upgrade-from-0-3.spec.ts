@@ -1,14 +1,6 @@
 /**
- * Pins what a site sees when it updates from 0.3.13 to this version.
- *
- * Each test archives content while the real 0.3.13 code is running, switches to
- * the plugin under test, and then works with that content. Seeding "legacy"
- * posts from this version instead would only prove that it can read its own
- * idea of what 0.3.13 wrote.
- *
- * The recurring risk is a lockout: 0.3.13 could archive more post types than
- * this version and recorded no archive metadata, so an archived post could end
- * up neither editable nor restorable.
+ * Archives content on the real 0.3.13 release, upgrades, then checks that the
+ * content is still editable or restorable.
  *
  * @see tests/e2e/fixtures/aps-legacy-release.php
  */
@@ -51,10 +43,7 @@ import type { RestBase } from '../../config/seed';
 import { pluginStrings } from '../../config/strings';
 import { wpCliOk } from '../../config/wp-cli';
 
-/**
- * Post types archivable on 0.3.13. Only `aps_internal_doc` stops being
- * archivable with this version, so only it is left editable while archived.
- */
+/** Post types archivable on 0.3.13. */
 const TYPES: Array< {
 	restBase: RestBase;
 	postType: string;
@@ -76,15 +65,7 @@ const TYPES: Array< {
 	},
 ];
 
-/**
- * Archive a post the way a 0.3.13 user does: "Archived" in Quick Edit's status
- * dropdown.
- *
- * @param admin    Admin utils.
- * @param page     Page under test.
- * @param id       Post id.
- * @param postType Post type slug.
- */
+/** Archive a post the 0.3.13 way, from Quick Edit's status dropdown. */
 async function archiveWithQuickEdit(
 	admin: Admin,
 	page: Page,
@@ -104,11 +85,7 @@ async function archiveWithQuickEdit(
 	await expect( rowLocator( page, id ) ).toHaveClass( /status-archive/ );
 }
 
-/**
- * Switch the site to 0.3.13, forgetting that a newer version ever ran.
- *
- * @param requestUtils Admin request utils.
- */
+/** Switch the site to 0.3.13, as if a newer version never ran. */
 async function installLegacyRelease(
 	requestUtils: RequestUtils
 ): Promise< void > {
@@ -121,11 +98,6 @@ async function installLegacyRelease(
 	] ).then( ( version ) => expect( version ).toBe( '0.3.13' ) );
 }
 
-/**
- * Update the site to the plugin under test.
- *
- * @param requestUtils Admin request utils.
- */
 async function upgrade( requestUtils: RequestUtils ): Promise< void > {
 	await resetFixtures( requestUtils, [ FIXTURE_TOGGLES.legacyRelease ] );
 }
@@ -133,15 +105,6 @@ async function upgrade( requestUtils: RequestUtils ): Promise< void > {
 test.describe( 'plugin: upgrading from 0.3.13', () => {
 	let created: Array< { id: number; type: RestBase } > = [];
 
-	/**
-	 * Publish a post on 0.3.13, archive it there, and update.
-	 *
-	 * @param fixtures              Test fixtures.
-	 * @param fixtures.admin        Admin utils.
-	 * @param fixtures.page         Page under test.
-	 * @param fixtures.requestUtils Admin request utils.
-	 * @param type                  Post type to archive.
-	 */
 	async function upgradeWithArchived(
 		{
 			admin,
@@ -206,7 +169,7 @@ test.describe( 'plugin: upgrading from 0.3.13', () => {
 				await pluginStrings( requestUtils );
 			await expect( noticeWith( page, notice ) ).toBeVisible();
 
-			// 0.3.13 recorded no previous status to go back to.
+			// 0.3.13 recorded no previous status.
 			expect( ( await postState( requestUtils, id ) ).post_status ).toBe(
 				'draft'
 			);
@@ -261,7 +224,6 @@ test.describe( 'plugin: upgrading from 0.3.13', () => {
 		page,
 		requestUtils,
 	} ) => {
-		// The filter 0.3.x documented, at the default priority.
 		await setFixtures( requestUtils, {
 			[ FIXTURE_TOGGLES.readOnlyFilter ]: 1,
 		} );

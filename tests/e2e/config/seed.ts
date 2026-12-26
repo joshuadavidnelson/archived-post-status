@@ -88,14 +88,8 @@ export const POST_TYPES: readonly PostTypeUnderTest[] = [
 ];
 
 /**
- * REST bases the seeding helpers accept.
- *
- * `aps_portfolio` (registered as a theme would) and `aps_internal_doc`
- * (non-public) stay out of {@link POST_TYPES}: each exists for one specific
- * behaviour, not for the whole suite to iterate.
- *
- * @see tests/e2e/fixtures/aps-cpt-theme.php
- * @see tests/e2e/fixtures/aps-cpt-non-public.php
+ * REST bases the seeding helpers accept. The two extra types each serve one
+ * spec, so they stay out of {@link POST_TYPES}.
  */
 export type RestBase =
 	| PostTypeUnderTest[ 'restBase' ]

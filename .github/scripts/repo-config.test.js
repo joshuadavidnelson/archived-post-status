@@ -1,7 +1,3 @@
-// Pins the deploy-readme.yml wiring that keeps a release push from syncing
-// trunk ahead of deploy.yml, and keeps .gitbook.yaml ASCII so GitBook reads
-// its `structure` key. Neither file has any other test.
-
 'use strict';
 
 const fs = require( 'fs' );

@@ -28,8 +28,7 @@ final class Store {
 	 * Get a single setting value by key.
 	 *
 	 * @param string $key     The setting key.
-	 * @param mixed  $default Fallback when the key resolves to null in all(),
-	 *                        e.g. a stored null. If null, the defaults() value is used.
+	 * @param mixed  $default Fallback when the key resolves to null.
 	 */
 	public static function get( string $key, mixed $default = null ): mixed {
 		$value = self::all()[ $key ] ?? null;

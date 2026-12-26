@@ -158,8 +158,7 @@ final class BulkActionHandler {
 		}
 
 		if ( ! $action->perform( $post_id ) ) {
-			// The operation refuses on the archivable-status whitelist (reachable
-			// only if the status changes after the pre-check), the
+			// Refused by a status change since the pre-check, the
 			// aps_pre_archive_post filter, or a failed wp_update_post.
 			// wrong_status is the closest bucket.
 			$result->record_wrong_status( $post_id );
@@ -204,9 +203,7 @@ final class BulkActionHandler {
 	/**
 	 * Get the redirect URL for post actions.
 	 *
-	 * Strips the plugin's notice args and every `wp_removable_query_args()` name
-	 * (core's one-shot notice args) from the referer, so `edit.php` re-renders
-	 * none of them.
+	 * Strips the plugin's and core's notice args so no earlier notice repeats.
 	 *
 	 * @since 0.4.0
 	 * @param string $post_type The post type.

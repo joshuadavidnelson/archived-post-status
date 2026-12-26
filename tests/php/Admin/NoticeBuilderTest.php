@@ -317,10 +317,6 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * `archived=1`, `ids=123` → exactly one notice in the array (the
-	 * archive notice). No skip notice is added because every skip counter
-	 * is absent.
-	 *
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
 	 */
 	public function test_build_notices_returns_single_archive_notice_for_archived_query_var() {
@@ -350,24 +346,12 @@ class NoticeBuilderTest extends TestCase {
 		$this->assertStringContainsString( 'ids=123', $result[0] );
 	}
 
-	/**
-	 * Answer `get_query_var()` from a name => value map; anything absent reads
-	 * as `false`, the default the builder passes.
-	 *
-	 * @param array<string, mixed> $vars Query var values.
-	 */
 	private function stubQueryVars( array $vars ): void {
 		\WP_Mock::userFunction( 'get_query_var' )
 			->andReturnUsing( static fn( $name, $default ) => $vars[ $name ] ?? $default );
 	}
 
-	/**
-	 * Stub the translation and list-joining boundary used by the skip notice.
-	 * `wp_sprintf( '%l', … )` is joined with ", " so assertions read plainly,
-	 * unless the caller supplies its own joiner.
-	 *
-	 * @param callable|null $join Receives the format and the list.
-	 */
+	/** `wp_sprintf( '%l' )` joins with ", " unless the caller supplies a joiner. */
 	private function stubSkipNoticeBoundary( ?callable $join = null ): void {
 		\WP_Mock::userFunction( '_n' )->andReturnUsing(
 			static function ( $singular, $plural, $count ) {
@@ -381,8 +365,6 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * One reason: a single skip notice led by the total, then the reason.
-	 *
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
 	 */
 	public function test_build_notices_renders_one_skip_notice_for_a_single_reason() {
@@ -396,10 +378,6 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * Every reason together: still ONE notice, led by the `aps_skipped` total,
-	 * with the breakdown in bucket order (locked, denied, not_found,
-	 * wrong_status) no matter the order the query vars arrive in.
-	 *
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
 	 */
 	public function test_build_notices_combines_every_reason_into_one_notice_in_bucket_order() {
@@ -423,9 +401,6 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * Zero-count reasons (a literal `0` or junk in the URL) never appear in
-	 * the breakdown.
-	 *
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
 	 */
 	public function test_build_notices_omits_zero_count_reasons() {
@@ -446,9 +421,6 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * The breakdown goes through `wp_sprintf( '%l', … )` so a translation
-	 * controls the list separators.
-	 *
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
 	 */
 	public function test_build_notices_joins_the_breakdown_with_wp_sprintf_list_placeholder() {
@@ -472,13 +444,10 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * A hand-edited URL with reasons but no (or a zero) `aps_skipped` total: the
-	 * lead count is the sum of the reason buckets.
+	 * A hand-edited URL can carry reasons without a total.
 	 *
 	 * @dataProvider missing_skipped_total_provider
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
-	 *
-	 * @param array<string, string> $extra Extra query vars (the `aps_skipped` shapes).
 	 */
 	public function test_build_notices_leads_with_the_bucket_sum_when_skipped_is_absent_or_zero( array $extra ) {
 		$this->stubQueryVars( array_merge( array( 'aps_locked' => '1', 'denied' => '2' ), $extra ) );
@@ -490,9 +459,6 @@ class NoticeBuilderTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @return array<string, array{0: array<string, string>}>
-	 */
 	public function missing_skipped_total_provider(): array {
 		return array(
 			'aps_skipped absent' => array( array() ),
@@ -501,14 +467,8 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * A positive `aps_skipped` total leads the notice even when it disagrees
-	 * with the bucket sum (3 here).
-	 *
 	 * @dataProvider disagreeing_skipped_total_provider
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
-	 *
-	 * @param string $total    The `aps_skipped` value.
-	 * @param string $expected The rendered notice.
 	 */
 	public function test_build_notices_leads_with_the_skipped_total_over_the_bucket_sum( string $total, string $expected ) {
 		$this->stubQueryVars(
@@ -523,9 +483,6 @@ class NoticeBuilderTest extends TestCase {
 		$this->assertSame( array( $expected ), $this->builder->build_notices( 'post' ) );
 	}
 
-	/**
-	 * @return array<string, array{0: string, 1: string}>
-	 */
 	public function disagreeing_skipped_total_provider(): array {
 		return array(
 			'smaller than the sum' => array( '1', '1 post skipped: 1 is locked by another user, 2 you are not allowed to change.' ),
@@ -534,9 +491,6 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * Every count in the skip notice goes through `number_format_i18n()`: the
-	 * lead (with and without a breakdown) and each reason.
-	 *
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_skipped_notice
 	 */
 	public function test_build_skipped_notice_formats_every_count_for_the_locale() {
@@ -556,8 +510,6 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * `aps_skipped` present and no reason buckets: the lead renders alone.
-	 *
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
 	 */
 	public function test_build_notices_renders_the_lead_alone_when_skipped_has_no_buckets() {
@@ -572,8 +524,7 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * Core's Bulk Edit redirect (`updated`, `skipped`, `locked`) is core's own
-	 * vocabulary: the plugin renders nothing for it.
+	 * Core's Bulk Edit writes the bare `skipped` and `locked` args.
 	 *
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
 	 */
@@ -591,9 +542,6 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * Junk counters (non-numeric, negative, array) produce no skip notice and
-	 * no error.
-	 *
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
 	 */
 	public function test_build_notices_ignores_unusable_skip_counters() {
@@ -610,9 +558,6 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * A reason name that is not a skip bucket contributes no fragment, so the
-	 * lead renders alone rather than with an empty breakdown.
-	 *
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_skipped_notice
 	 */
 	public function test_build_skipped_notice_ignores_unknown_reasons() {
@@ -625,8 +570,6 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * Singular forms: one skipped post with one reason.
-	 *
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_skipped_notice
 	 */
 	public function test_build_skipped_notice_uses_singular_forms_for_a_count_of_one() {
@@ -639,11 +582,6 @@ class NoticeBuilderTest extends TestCase {
 	}
 
 	/**
-	 * Archived + unarchived + skips → three notices in the documented order,
-	 * the skip notice last, led by the bucket sum when no total is present.
-	 * `Notices::render_notices` joins them with a single space and the user
-	 * reads them top-to-bottom.
-	 *
 	 * @covers ArchivedPostStatus\Admin\NoticeBuilder::build_notices
 	 */
 	public function test_build_notices_returns_archived_unarchived_and_one_skip_notice() {

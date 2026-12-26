@@ -7,16 +7,10 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 
 /**
  * The eight query-arg names that carry a bulk archive/unarchive result
- * across the post-list redirect: the two action counters, the id list the
- * Undo link reads, the four per-reason skip buckets, and the skipped total.
+ * across the post-list redirect.
  *
- * {@see BulkActionResult} writes them, {@see BulkActionHandler} strips them
- * from the referer before a fresh redirect, and {@see PostList::query_vars()}
- * registers them as query vars and as `removable_query_args`.
- *
- * `aps_locked` and `aps_skipped` are prefixed because core's `edit.php` Bulk
- * Edit writes the bare `locked` and `skipped` names onto its own redirect,
- * and renders its own notice for `locked`.
+ * `aps_locked` and `aps_skipped` are prefixed because core's Bulk Edit uses
+ * the bare names on its own redirect.
  *
  * @since 0.4.0
  */

@@ -45,11 +45,6 @@ class HookAdapterTest extends TestCase {
 	}
 
 	/**
-	 * Priority contract — callbacks run in priority order, so default-priority
-	 * (10) site filters run after the adapter: a site's own
-	 * `add_filter( 'aps_is_read_only', ... )` receives the adapter's value
-	 * and has the final say.
-	 *
 	 * @covers ArchivedPostStatus\Settings\HookAdapter
 	 */
 	public function test_priority_runs_before_default_priority_site_filters() {
@@ -74,11 +69,6 @@ class HookAdapterTest extends TestCase {
 	}
 
 	/**
-	 * The first descriptor is the aps_is_read_only filter bridge at the
-	 * documented priority, with the default single accepted arg
-	 * (the incoming `$default`). This is the public API contract: below 10,
-	 * so default-priority site filters run after the adapter.
-	 *
 	 * @covers ArchivedPostStatus\Settings\HookAdapter::hooks
 	 */
 	public function test_hooks_registers_is_read_only_filter_before_default_priority() {
@@ -129,10 +119,6 @@ class HookAdapterTest extends TestCase {
 	}
 
 	/**
-	 * With nothing stored, Store::all() merges in defaults(), so the key
-	 * resolves to the plugin default (true) whatever the incoming `$default`.
-	 * Only a stored null reaches the incoming value (pinned below).
-	 *
 	 * @covers ArchivedPostStatus\Settings\HookAdapter::is_read_only
 	 * @covers ArchivedPostStatus\Settings\Store::get
 	 * @covers ArchivedPostStatus\Settings\Store::all

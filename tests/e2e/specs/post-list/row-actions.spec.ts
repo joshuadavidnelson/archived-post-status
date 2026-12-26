@@ -225,8 +225,6 @@ test.describe( 'post list: row actions', () => {
 		} );
 	}
 
-	// Not parameterized over POST_TYPES: the read-only decision keys off post
-	// status, never a post-type primitive.
 	test( 'an archived row keeps Edit and Quick Edit while read-only is off', async ( {
 		admin,
 		page,

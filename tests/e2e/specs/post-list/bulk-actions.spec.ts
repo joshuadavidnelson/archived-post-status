@@ -6,9 +6,7 @@
  * `Admin\BulkActionResult` puts the counts on the redirect URL, including a
  * single aggregate `aps_skipped`; `Admin\NoticeBuilder` renders ONE skip notice led
  * by that total and broken down by reason, plus the success line with its Undo
- * link. `aps_locked` and `aps_skipped` are prefixed because core's `edit.php`
- * Bulk Edit writes the bare `locked` and `skipped` onto its own redirect, and
- * renders its own notice for `locked`.
+ * link.
  *
  * The `invalid` bucket was deleted in 0.4.0 — no notice and no query arg may
  * reintroduce it.
@@ -104,12 +102,7 @@ async function expectNoInvalidBucket(
 	await expect( noticeWith( page, /invalid/i ) ).toHaveCount( 0 );
 }
 
-/**
- * Assert the page carries exactly one plugin skip notice and none of core's
- * own lock notice (which `edit.php` renders for a bare `locked` arg).
- *
- * @param page Page under test.
- */
+/** Assert exactly one plugin skip notice, and no lock notice from core. */
 async function expectSingleSkipNotice( page: Page ): Promise< void > {
 	const text = await page.locator( '#wpbody-content' ).innerText();
 
@@ -334,8 +327,7 @@ test.describe( 'post list: bulk actions', () => {
 		admin,
 		page,
 	} ) => {
-		// The redirect shape core's `edit.php` Bulk Edit produces; core renders
-		// its own lock notice for `locked`, and the plugin adds nothing.
+		// The redirect shape core's Bulk Edit produces.
 		await admin.visitAdminPage( 'edit.php', 'updated=0&skipped=1&locked=1' );
 
 		await expect( page.locator( '#the-list' ) ).toBeVisible();

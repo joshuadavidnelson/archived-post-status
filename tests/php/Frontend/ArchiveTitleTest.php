@@ -119,12 +119,7 @@ class ArchiveTitleTest extends TestCase {
 	}
 
 	/**
-	 * filter_title() passes the label and the separator through wp_kses_post()
-	 * and builds the title from its return value, not the raw inputs. A label
-	 * may carry post-safe markup, such as a `<span>` to style it. The mock is
-	 * pinned per argument and returns a distinguishable marker instead of a
-	 * passthrough, so a change that discards the sanitized value produces a
-	 * title without the markers and fails this assertion.
+	 * The mock marks its return value, so discarding the sanitized string fails.
 	 *
 	 * @covers ArchivedPostStatus\Frontend\ArchiveTitle::filter_title
 	 */
@@ -431,20 +426,6 @@ class ArchiveTitleTest extends TestCase {
 	}
 
 	/**
-	 * Regression: a label containing an ampersand, supplied via a
-	 * site's `aps_archived_label_string` filter callback, must appear in
-	 * the rendered title escaped exactly once. Before the fix,
-	 * ArchiveLabel::value() escaped the filtered label with esc_attr() and
-	 * this method escaped it again,
-	 * turning `&` into `&amp;amp;` instead of `&amp;`.
-	 *
-	 * Real esc_attr() (htmlspecialchars) and wp_kses_post()'s entity handling
-	 * (a bare ampersand is encoded, an existing entity is kept) stand in for
-	 * WP_Mock's inert passthrough defaults so a double-escape is observable in the
-	 * final string. set_up() wires aps_archived_label_string() through to
-	 * the real ArchiveLabel::value() so this test exercises the actual
-	 * accessor -- a stubbed-away label would hide the bug entirely.
-	 *
 	 * @covers ArchivedPostStatus\Frontend\ArchiveTitle::filter_title
 	 * @covers ArchivedPostStatus\Status\ArchiveLabel::value
 	 */

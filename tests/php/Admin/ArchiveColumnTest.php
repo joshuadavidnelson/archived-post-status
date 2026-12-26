@@ -340,9 +340,6 @@ class ArchiveColumnTest extends TestCase {
 	}
 
 	/**
-	 * 0.3.x recorded no archive meta at all, so a post archived there has
-	 * none. Its cell still reads "Archived" rather than sitting empty.
-	 *
 	 * @covers ArchivedPostStatus\Admin\ArchiveColumn::render_cell
 	 */
 	public function test_render_cell_emits_plain_archived_text_for_archived_post_without_meta() {

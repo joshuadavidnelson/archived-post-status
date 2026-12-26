@@ -1,10 +1,6 @@
 /**
- * Pins what a user who cannot publish may archive and unarchive.
- *
- * Archiving a live post takes it down and unarchiving can publish one, so both
- * need the capability WordPress asks for elsewhere: `edit_published_posts` and
- * `publish_posts`. A contributor holds neither, but works freely with drafts of
- * their own.
+ * A contributor cannot take down or publish live posts, but can archive and
+ * restore their own drafts.
  */
 
 /**

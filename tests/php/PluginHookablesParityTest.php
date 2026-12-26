@@ -90,9 +90,6 @@ class PluginHookablesParityTest extends TestCase {
 	}
 
 	/**
-	 * With archive meta disabled in admin, the composition is the canonical
-	 * list minus exactly the three archive-meta hookables, order preserved.
-	 *
 	 * @covers ArchivedPostStatus\Plugin::hookables
 	 */
 	public function test_hookables_in_admin_with_archive_meta_disabled_drop_only_the_meta_hookables() {

@@ -62,8 +62,6 @@ class ReadOnlyPolicyTest extends TestCase {
 	}
 
 	/**
-	 * Read-only mode on and the post archived: the post is read-only.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ReadOnlyPolicy::applies_to
 	 */
 	public function test_applies_to_is_true_for_archived_post_while_enabled() {
@@ -73,8 +71,6 @@ class ReadOnlyPolicyTest extends TestCase {
 	}
 
 	/**
-	 * Read-only mode off: an archived post is not read-only.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ReadOnlyPolicy::applies_to
 	 */
 	public function test_applies_to_is_false_for_archived_post_while_disabled() {
@@ -88,8 +84,6 @@ class ReadOnlyPolicyTest extends TestCase {
 	}
 
 	/**
-	 * Read-only mode on: only the archived status is read-only.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ReadOnlyPolicy::applies_to
 	 */
 	public function test_applies_to_is_false_for_non_archived_post_while_enabled() {
@@ -99,8 +93,6 @@ class ReadOnlyPolicyTest extends TestCase {
 	}
 
 	/**
-	 * "Archived" is the resolved slug, not the literal `archive`.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ReadOnlyPolicy::applies_to
 	 */
 	public function test_applies_to_follows_the_filtered_archived_slug() {
@@ -113,9 +105,6 @@ class ReadOnlyPolicyTest extends TestCase {
 	}
 
 	/**
-	 * A post type that cannot be archived is not locked either: 0.3.x could
-	 * archive non-public types, and those posts must not be stranded.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ReadOnlyPolicy::applies_to
 	 */
 	public function test_applies_to_is_false_for_archived_post_of_unsupported_type() {

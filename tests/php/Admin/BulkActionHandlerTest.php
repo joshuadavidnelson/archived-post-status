@@ -227,10 +227,6 @@ class BulkActionHandlerTest extends TestCase {
 	}
 
 	/**
-	 * Locked posts (wp_check_post_lock returns a user id) increment the
-	 * 'aps_locked' counter and are skipped — the URL emerges with an `aps_locked=N`
-	 * query arg appended via BulkActionResult.
-	 *
 	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::handle
 	 */
 	public function test_bulk_archive_records_locked_post_when_post_is_locked_by_another_user() {
@@ -1105,10 +1101,6 @@ class BulkActionHandlerTest extends TestCase {
 	}
 
 	/**
-	 * Core's one-shot notice args on the referer (`wp_removable_query_args()`)
-	 * are stripped along with the plugin's, so `edit.php` re-renders none of
-	 * core's notices on the plugin's redirect.
-	 *
 	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::get_redirect_url
 	 */
 	public function test_get_redirect_url_strips_cores_notice_args_from_the_referer() {

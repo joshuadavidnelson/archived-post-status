@@ -182,9 +182,6 @@ class ArchivePostLinkTest extends TestCase {
 	}
 
 	/**
-	 * An archived post can always be linked to its unarchive action, even when
-	 * its type cannot be archived.
-	 *
 	 * @covers ArchivedPostStatus\Admin\ArchivePostLink::build
 	 */
 	public function test_build_returns_unarchive_link_for_unsupported_post_type() {

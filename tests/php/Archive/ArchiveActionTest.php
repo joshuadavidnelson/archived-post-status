@@ -105,8 +105,6 @@ class ArchiveActionTest extends TestCase {
 	}
 
 	/**
-	 * `$force` reaches `aps_archive_post()` for the Archive case.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveAction::perform
 	 */
 	public function test_perform_archive_forwards_force_to_aps_archive_post() {
@@ -119,8 +117,6 @@ class ArchiveActionTest extends TestCase {
 	}
 
 	/**
-	 * `$force` has no meaning for Unarchive and is not passed on.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveAction::perform
 	 */
 	public function test_perform_unarchive_ignores_force() {

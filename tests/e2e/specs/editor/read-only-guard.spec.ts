@@ -5,8 +5,7 @@
  * editor is stopped with `wp_die()` and an exact message; the post-save
  * round-trip is redirected to the list table instead of re-rendering the
  * editor; and `action=unarchive` is always allowed through so the row-action
- * flow can complete. A user who cannot view the post gets core's own denial
- * instead, so the plugin's message never discloses that the post is archived.
+ * flow can complete. A user who cannot view the post gets core's own denial.
  *
  * The post-save redirect target is built by
  * `PostListUrlBuilder::for_post_type( $post->post_type, true )` from the

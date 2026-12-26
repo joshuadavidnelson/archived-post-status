@@ -1,9 +1,4 @@
 /**
- * Pins support for a post type registered by the theme.
- *
- * A theme registers its types after the plugin has registered the archived
- * status, so a supported-types list built then and kept would never hold them.
- *
  * @see tests/e2e/fixtures/aps-cpt-theme.php
  */
 

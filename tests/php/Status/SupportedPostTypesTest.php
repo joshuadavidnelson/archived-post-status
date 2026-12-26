@@ -203,9 +203,6 @@ class SupportedPostTypesTest extends TestCase {
 	}
 
 	/**
-	 * A list built before `wp_loaded` is not kept: a post type registered
-	 * later in the request, as a theme's is, must still join it.
-	 *
 	 * @covers ArchivedPostStatus\Status\SupportedPostTypes::all
 	 */
 	public function test_all_picks_up_types_registered_after_an_early_call() {

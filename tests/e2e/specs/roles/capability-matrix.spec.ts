@@ -75,9 +75,7 @@ import { pluginStrings } from '../../config/strings';
 
 let READ_ONLY_MESSAGE: string;
 
-/**
- * Core's own denial from `post.php`, shown for any post the user cannot edit.
- */
+/** Core's own denial from `post.php`. */
 const CORE_EDIT_DENIED = 'Sorry, you are not allowed to edit this item.';
 
 test.beforeAll( async ( { requestUtils } ) => {
@@ -362,12 +360,8 @@ for ( const role of Object.keys( MATRIX ) as MatrixRole[] ) {
 			} );
 		}
 
-		// Deliberately NOT parameterized over POST_TYPES: the read-only decision
-		// (Archive\ReadOnlyPolicy::applies_to()) keys off post status only —
-		// never a post-type primitive — so every type resolves identically.
-		// A role that can view the post gets the plugin's 500 + message from the
-		// load-post.php guard; a role that cannot gets core's own denial, so
-		// the response never discloses that the post is archived.
+		// A role that can view the post gets the plugin's message; a role that
+		// cannot gets core's own denial.
 		test( `cannot open an archived post in the editor and ${
 			MATRIX[ role ].canView
 				? 'is told why'
@@ -394,7 +388,6 @@ for ( const role of Object.keys( MATRIX ) as MatrixRole[] ) {
 				return;
 			}
 
-			// Core's own denial, status included.
 			expect( response?.status() ).toBe( 403 );
 			await expect( page.locator( 'body' ) ).toContainText(
 				CORE_EDIT_DENIED
@@ -473,8 +466,6 @@ test.describe( "roles: author on another author's content", () => {
 		} );
 	}
 
-	// Not parameterized over POST_TYPES, for the same reason as the editor
-	// probe in the role loop above.
 	test( "does not learn that another author's post is archived by opening it in the editor", async ( {
 		page,
 		requestUtils,

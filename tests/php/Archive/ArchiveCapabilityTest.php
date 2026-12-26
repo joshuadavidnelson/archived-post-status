@@ -340,14 +340,8 @@ class ArchiveCapabilityTest extends TestCase {
 	}
 
 	/**
-	 * Archiving a live post unpublishes it, so its author needs the capability
-	 * core asks for to edit a published post.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveCapability::can_archive
 	 * @dataProvider archive_primitive_provider
-	 *
-	 * @param string $status    The post's status.
-	 * @param string $primitive The capability its author needs.
 	 */
 	public function test_can_archive_own_post_depends_on_its_status( string $status, string $primitive ) {
 		$this->stub_book( 7, $status );
@@ -365,9 +359,6 @@ class ArchiveCapabilityTest extends TestCase {
 		$this->assertFalse( ArchiveCapability::can_archive( 5 ) );
 	}
 
-	/**
-	 * @return iterable<string, array{0: string, 1: string}>
-	 */
 	public function archive_primitive_provider(): iterable {
 		yield 'publish' => array( 'publish', 'edit_published_books' );
 		yield 'future'  => array( 'future', 'edit_published_books' );
@@ -376,14 +367,8 @@ class ArchiveCapabilityTest extends TestCase {
 	}
 
 	/**
-	 * Restoring a post to a live status publishes it, so its author needs the
-	 * post type's publish capability.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveCapability::can_unarchive
 	 * @dataProvider unarchive_provider
-	 *
-	 * @param string $restored_status Status recorded when the post was archived.
-	 * @param bool   $allowed         Whether an author without the publish capability may restore it.
 	 */
 	public function test_can_unarchive_own_post_without_publish_capability( string $restored_status, bool $allowed ) {
 		$this->stub_book( 7, 'archive', $restored_status );
@@ -392,9 +377,6 @@ class ArchiveCapabilityTest extends TestCase {
 		$this->assertSame( $allowed, ArchiveCapability::can_unarchive( 5 ) );
 	}
 
-	/**
-	 * @return iterable<string, array{0: string, 1: bool}>
-	 */
 	public function unarchive_provider(): iterable {
 		yield 'publish'               => array( 'publish', false );
 		yield 'future'                => array( 'future', false );
@@ -405,8 +387,6 @@ class ArchiveCapabilityTest extends TestCase {
 	}
 
 	/**
-	 * The status a site's filter restores to is the one that counts.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveCapability::can_unarchive
 	 */
 	public function test_can_unarchive_follows_the_filtered_restore_status() {
@@ -418,9 +398,6 @@ class ArchiveCapabilityTest extends TestCase {
 	}
 
 	/**
-	 * A role that edits others' drafts but not their published posts can
-	 * neither take a live post down nor put one back.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveCapability::can_archive
 	 * @covers ArchivedPostStatus\Archive\ArchiveCapability::can_unarchive
 	 */
@@ -433,8 +410,6 @@ class ArchiveCapabilityTest extends TestCase {
 	}
 
 	/**
-	 * A capability returned from the filter replaces every default check.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveCapability::can_unarchive
 	 */
 	public function test_filtered_capability_replaces_the_live_post_check() {
@@ -445,13 +420,6 @@ class ArchiveCapabilityTest extends TestCase {
 		$this->assertTrue( ArchiveCapability::can_unarchive( 5 ) );
 	}
 
-	/**
-	 * Post 5, a book, seen by user 7.
-	 *
-	 * @param int    $author_id       The post's author.
-	 * @param string $status          The post's status.
-	 * @param string $previous_status Status recorded in the archive meta; '' for none.
-	 */
 	private function stub_book( int $author_id, string $status, string $previous_status = '' ): void {
 		$post = $this->createMockPost(
 			array(
@@ -478,11 +446,6 @@ class ArchiveCapabilityTest extends TestCase {
 		);
 	}
 
-	/**
-	 * Give the current user exactly these capabilities.
-	 *
-	 * @param string[] $granted Capabilities the user holds.
-	 */
 	private function grant( array $granted ): void {
 		\WP_Mock::userFunction( 'current_user_can' )->andReturnUsing(
 			static fn( $capability ) => in_array( $capability, $granted, true )

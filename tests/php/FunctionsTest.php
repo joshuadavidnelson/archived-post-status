@@ -338,9 +338,6 @@ class FunctionsTest extends TestCase {
 	}
 
 	/**
-	 * `aps_archive_post()` enforces the archivable-status rule by default and
-	 * `$force` skips it.
-	 *
 	 * @covers ::aps_archive_post
 	 */
 	public function test_aps_archive_post_enforces_archivable_statuses_unless_forced() {

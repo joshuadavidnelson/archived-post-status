@@ -15,8 +15,7 @@
  *   2. archive status + cannot unarchive  → no `unarchive` entry; edit/view kept.
  *   3. archive status + can unarchive but cannot view → `view` stripped + `unarchive` appended.
  *
- * Read-only mode is on unless a test turns it off: with no `aps_is_read_only`
- * filter registered, WP_Mock returns the filter's default `true`.
+ * Read-only mode is on, the filter's default, unless a test turns it off.
  */
 
 use ArchivedPostStatus\Admin\RowActionPolicy;
@@ -201,9 +200,6 @@ class RowActionPolicyTest extends TestCase {
 	}
 
 	/**
-	 * Read-only mode off: an archived row the user can unarchive keeps Edit
-	 * and Quick Edit, and gains Unarchive.
-	 *
 	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
 	 */
 	public function test_for_post_keeps_edit_and_quick_edit_on_archived_row_when_read_only_off() {
@@ -237,9 +233,6 @@ class RowActionPolicyTest extends TestCase {
 	}
 
 	/**
-	 * Read-only mode off does not change the view rule: a user who cannot
-	 * view archived content still loses `view`, and keeps Edit and Quick Edit.
-	 *
 	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
 	 */
 	public function test_for_post_still_strips_view_when_read_only_off_and_user_cannot_view() {
@@ -416,9 +409,6 @@ class RowActionPolicyTest extends TestCase {
 	}
 
 	/**
-	 * An archived post of an unsupported type offers Unarchive and, not being
-	 * read-only, keeps its edit actions.
-	 *
 	 * @covers ArchivedPostStatus\Admin\RowActionPolicy::for_post
 	 */
 	public function test_for_post_offers_unarchive_on_archived_post_of_unsupported_type() {

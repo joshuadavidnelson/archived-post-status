@@ -17,8 +17,8 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 /**
  * Validation pipeline for the unarchive command.
  *
- * Gate order: supported-post-type (skipped for an archived post, so none gets
- * stuck) → capability → lock → not-in-archive.
+ * Gate order: supported-post-type (skipped for an archived post) →
+ * capability → lock → not-in-archive.
  *
  * @since 0.4.0
  */

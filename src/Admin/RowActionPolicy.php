@@ -85,7 +85,6 @@ final class RowActionPolicy {
 		if ( PostStatusValue::resolved_slug() === $post->post_status
 			&& $unarchive_cap( $post->ID ) ) {
 
-			// An archived post that stays editable keeps its edit actions.
 			$removed_actions = ReadOnlyPolicy::applies_to( $post )
 				? array( 'inline hide-if-no-js', 'edit' )
 				: array();

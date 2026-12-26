@@ -222,9 +222,6 @@ namespace {
 		}
 
 		/**
-		 * `--force` is read from the CLI flags and passed to the operation, so
-		 * it can archive a post whose status is outside the archivable set.
-		 *
 		 * @covers ArchivedPostStatus\CLI\Command::execute
 		 */
 		public function test_execute_passes_the_force_flag_to_perform() {

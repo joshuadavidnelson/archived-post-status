@@ -10,10 +10,6 @@ use ArchivedPostStatus\Status\PostStatusValue;
 /**
  * Resolves whether archived content is treated as read-only.
  *
- * The map_meta_cap deny, the editor guard, and the row actions all ask
- * {@see self::applies_to()} rather than combining the mode and the status
- * themselves.
- *
  * @since 0.4.0
  */
 final class ReadOnlyPolicy {
@@ -37,13 +33,10 @@ final class ReadOnlyPolicy {
 	}
 
 	/**
-	 * Whether a post is read-only right now: read-only mode is enabled, the
-	 * post's status is the resolved archived slug, and its type can be
-	 * archived.
+	 * Whether a post is read-only.
 	 *
 	 * An archived post of an unsupported type, such as a non-public one
-	 * archived on 0.3.x, stays editable: the site has said the plugin does not
-	 * manage that type.
+	 * archived on 0.3.x, stays editable.
 	 *
 	 * @since 0.4.0
 	 * @param \WP_Post $post The post to test.

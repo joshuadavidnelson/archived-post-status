@@ -260,10 +260,6 @@ class PostActionHandlerTest extends TestCase {
 	}
 
 	/**
-	 * A post whose status is outside the archivable set is refused by the
-	 * operation, and the handler reports the archive failure message rather
-	 * than redirecting with `archived=1`.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostActionHandler::post_action_archive
 	 */
 	public function test_post_action_archive_dies_when_the_post_status_is_not_archivable() {
@@ -935,9 +931,6 @@ class PostActionHandlerTest extends TestCase {
 	}
 
 	/**
-	 * The unarchive request is served for a post type that cannot be archived,
-	 * so posts of such a type are never stuck in the archive.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostActionHandler::post_action_unarchive
 	 */
 	public function test_post_action_unarchive_proceeds_for_unsupported_post_type() {

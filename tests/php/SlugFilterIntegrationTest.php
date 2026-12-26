@@ -138,10 +138,7 @@ class SlugFilterIntegrationTest extends TestCase {
 	}
 
 	/**
-	 * `$force` skips only the archivable-status whitelist, so a forced archive
-	 * still refuses a post already archived under the *filtered* slug. Without
-	 * `$force` the whitelist refuses `'archived'` first, which masks the
-	 * already-archived comparison.
+	 * Without `$force` the archivable-status check would refuse first.
 	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveOperation::perform
 	 */

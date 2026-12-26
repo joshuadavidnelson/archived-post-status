@@ -93,10 +93,6 @@ class ArchiveOperationTest extends TestCase {
 	}
 
 	/**
-	 * A status outside the archivable set is refused before the
-	 * `aps_pre_archive_post` filter, the archive actions and the write. The
-	 * filter replies `true` here so reaching it would change the result.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveOperation::perform
 	 */
 	public function test_perform_returns_false_when_status_is_not_archivable() {
@@ -118,9 +114,6 @@ class ArchiveOperationTest extends TestCase {
 	}
 
 	/**
-	 * The set is the filtered `aps_archivable_statuses` value, not a fixed
-	 * list: a status a site removed is refused.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveOperation::perform
 	 */
 	public function test_perform_returns_false_when_status_is_removed_by_the_archivable_statuses_filter() {
@@ -145,9 +138,6 @@ class ArchiveOperationTest extends TestCase {
 	}
 
 	/**
-	 * `$force` skips only the status check: a post outside the archivable set
-	 * proceeds through the filter, actions and write.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveOperation::perform
 	 */
 	public function test_perform_archives_a_non_archivable_status_when_forced() {
@@ -172,8 +162,6 @@ class ArchiveOperationTest extends TestCase {
 	}
 
 	/**
-	 * `$force` never overrides the missing-post refusal.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveOperation::perform
 	 */
 	public function test_perform_returns_false_for_a_missing_post_even_when_forced() {
@@ -184,8 +172,6 @@ class ArchiveOperationTest extends TestCase {
 	}
 
 	/**
-	 * `$force` never overrides the already-archived refusal.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveOperation::perform
 	 */
 	public function test_perform_returns_false_for_an_archived_post_even_when_forced() {

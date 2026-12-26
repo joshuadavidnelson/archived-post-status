@@ -1,12 +1,4 @@
 /**
- * Pins comment moderation on an archived post.
- *
- * WordPress decides who may moderate a comment by asking who may edit its post.
- * Read-only mode answers "nobody" for an archived post, and that answer must
- * not reach the comments.
- */
-
-/**
  * WordPress dependencies
  */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';

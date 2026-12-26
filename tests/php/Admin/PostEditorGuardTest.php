@@ -37,13 +37,6 @@ class PostEditorGuardTest extends TestCase {
 		parent::tear_down();
 	}
 
-	/**
-	 * Point the request at post 99 with the given extra query args, and have
-	 * get_post() resolve it with the given status.
-	 *
-	 * @param array<string, mixed> $query  Query args besides `post`.
-	 * @param string               $status The post's status.
-	 */
 	private function request_for_post( array $query, string $status = 'archive' ): void {
 		$_GET = array_merge( array( 'post' => 99 ), $query );
 
@@ -66,9 +59,6 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * With no `post` query var the guard returns silently — it must not call
-	 * get_post(), wp_die(), or redirect, even when read-only mode is active.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::enforce_read_only
 	 */
 	public function test_enforce_read_only_short_circuits_without_post_query_arg() {
@@ -88,10 +78,6 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * When read-only mode is off the guard resolves the post, finds the
-	 * ReadOnlyPolicy does not apply, and returns without dying, redirecting,
-	 * or asking about the viewer's capabilities.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::enforce_read_only
 	 */
 	public function test_enforce_read_only_skips_when_read_only_mode_is_off() {
@@ -111,9 +97,6 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * A post that is not archived is not read-only: no die, no redirect, no
-	 * capability lookup.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::enforce_read_only
 	 */
 	public function test_enforce_read_only_skips_non_archived_post() {
@@ -129,15 +112,8 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * A user who cannot view the post gets core's own response from post.php,
-	 * not the plugin's message — which would disclose the post's status. The
-	 * guard neither dies nor redirects for any request it would otherwise stop,
-	 * so the response matches any other post that user cannot edit.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::enforce_read_only
 	 * @dataProvider non_disclosing_request_provider
-	 *
-	 * @param array<string, mixed> $query Request args besides `post`.
 	 */
 	public function test_enforce_read_only_steps_aside_when_user_cannot_view_the_post( array $query ) {
 		$this->request_for_post( $query );
@@ -151,9 +127,6 @@ class PostEditorGuardTest extends TestCase {
 		$this->addToAssertionCount( 1 );
 	}
 
-	/**
-	 * @return iterable<string, array{0: array<string, mixed>}>
-	 */
 	public function non_disclosing_request_provider(): iterable {
 		yield 'bare post.php'      => array( array() );
 		yield 'action=edit'        => array( array( 'action' => 'edit' ) );
@@ -456,10 +429,6 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * With read-only mode off, archived posts stay editable and the deny
-	 * returns before get_post(): this filter runs on every current_user_can()
-	 * call with an argument, so the post must not be loaded.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_deny_editing_archived_leaves_caps_when_read_only_off() {
@@ -493,10 +462,6 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * Missing args short-circuits before any post or post-type lookup —
-	 * $args[0] is required to resolve the post, so there is nothing left to
-	 * do without it.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_deny_editing_archived_ignores_missing_args() {
@@ -507,9 +472,6 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * A cap that matches neither the literal 'edit_post' nor the post type's
-	 * own edit_post primitive is left untouched, even on a read-only post.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_deny_editing_archived_ignores_caps_that_match_neither_primitive() {
@@ -531,8 +493,7 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * Core passes a `WP_Block_Editor_Context` for `edit_block_binding`. It
-	 * names no post, so it must reach neither get_post() nor an int cast.
+	 * Core passes a `WP_Block_Editor_Context` with `edit_block_binding`.
 	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
@@ -545,8 +506,6 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * Callers may pass the post object itself, as core's own meta caps allow.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_deny_editing_archived_accepts_a_post_object() {
@@ -559,10 +518,6 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * Core maps `edit_comment` through `edit_post` on the comment's post, so
-	 * the caps arrive carrying this guard's own deny. It is lifted: read-only
-	 * covers the post, not the moderation of its comments.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_comments_on_an_archived_post_stay_editable() {
@@ -574,9 +529,6 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * Only the guard's own deny is lifted; one added by core or another
-	 * plugin stays.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_comment_deny_from_elsewhere_is_kept() {
@@ -588,8 +540,6 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * On a post that is not archived the guard added no deny, so it lifts none.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
 	public function test_comment_deny_on_a_non_archived_post_is_kept() {
@@ -600,11 +550,6 @@ class PostEditorGuardTest extends TestCase {
 		$this->assertSame( array( 'do_not_allow' ), $caps );
 	}
 
-	/**
-	 * Comment 31 on post 5, which user 9 wrote and which has the given status.
-	 *
-	 * @param string $status Status of the comment's post.
-	 */
 	private function stub_comment_on_post( string $status ): void {
 		$comment                  = new \stdClass();
 		$comment->comment_post_ID = '5';
@@ -615,10 +560,7 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * In the admin the archived status is neither public nor private, so core
-	 * answers `read_post` for anyone but the author by asking `edit_post`. The
-	 * guard's deny is lifted there too: reading is not editing, and the
-	 * Comments screen lists a comment only to users who can read its post.
+	 * The Comments screen lists a comment only to users who can read its post.
 	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 */
@@ -634,14 +576,8 @@ class PostEditorGuardTest extends TestCase {
 	}
 
 	/**
-	 * Where core settles `read_post` without asking `edit_post`, a deny is
-	 * someone else's and stays.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditorGuard::deny_editing_archived
 	 * @dataProvider own_read_rule_provider
-	 *
-	 * @param array<string, bool> $status  Flags of the registered archived status.
-	 * @param int                 $user_id User being checked.
 	 */
 	public function test_read_deny_from_elsewhere_is_kept( array $status, int $user_id ) {
 		$this->stub_comment_on_post( 'archive' );
@@ -652,9 +588,6 @@ class PostEditorGuardTest extends TestCase {
 		$this->assertSame( array( 'do_not_allow' ), $caps );
 	}
 
-	/**
-	 * @return iterable<string, array{0: array<string, bool>, 1: int}>
-	 */
 	public function own_read_rule_provider(): iterable {
 		yield 'private status' => array( array( 'public' => false, 'private' => true ), 7 );
 		yield 'public status'  => array( array( 'public' => true, 'private' => false ), 7 );

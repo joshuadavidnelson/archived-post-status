@@ -43,10 +43,6 @@ class TestCase extends BaseTestCase {
 		\WP_Mock::tearDown();
 	}
 
-	/**
-	 * Grant the capabilities ArchiveCapability asks for when an action changes
-	 * what is published, for tests about something else.
-	 */
 	protected function grantLivePostCapabilities(): void {
 		foreach ( array( 'edit_published_posts', 'publish_posts' ) as $capability ) {
 			\WP_Mock::userFunction( 'current_user_can' )->with( $capability )->andReturn( true );

@@ -1,12 +1,4 @@
 /**
- * Pins when the editors offer the Archive button.
- *
- * A post that was never saved has nothing to archive, so clicking there would
- * lose what was typed. The block editor saves without a reload, so its button
- * has to appear by itself once the post is saved.
- */
-
-/**
  * WordPress dependencies
  */
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';

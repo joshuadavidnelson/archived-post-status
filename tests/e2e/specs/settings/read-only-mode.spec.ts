@@ -115,7 +115,6 @@ test.describe( 'settings: read-only mode', () => {
 		await expect( row.locator( '.row-actions .edit' ) ).toHaveCount( 0 );
 		await expect( row.locator( '.row-actions .inline' ) ).toHaveCount( 0 );
 
-		// Read-only off: the title link, Edit and Quick Edit all return.
 		await setPluginSettings( requestUtils, false );
 		await admin.visitAdminPage(
 			'edit.php',
@@ -158,11 +157,9 @@ test.describe( 'settings: read-only mode', () => {
 		created.push( post.id );
 		await archivePost( requestUtils, post.id );
 
-		// Nothing stored, filter inert: the plugin default blocks the editor.
 		let response = await page.goto( editUrl( post.id ) );
 		expect( response?.status() ).toBe( 500 );
 
-		// Nothing stored, site filter at priority 10 returns false.
 		await setFixtures( requestUtils, {
 			[ FIXTURE_TOGGLES.readOnlyFilter ]: 1,
 		} );
@@ -191,12 +188,10 @@ test.describe( 'settings: read-only mode', () => {
 		created.push( post.id );
 		await archivePost( requestUtils, post.id );
 
-		// Stored false, filter inert: the editor opens.
 		await setPluginSettings( requestUtils, false );
 		let response = await page.goto( editUrl( post.id ) );
 		expect( response?.status() ).toBe( 200 );
 
-		// Stored false, site filter at priority 10 returns true: the site wins.
 		await setFixtures( requestUtils, {
 			[ FIXTURE_TOGGLES.readOnlyFilter ]: 2,
 		} );

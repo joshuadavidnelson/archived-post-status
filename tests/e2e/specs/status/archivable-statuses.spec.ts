@@ -1,10 +1,5 @@
 /**
- * Pins the archivable-status rule at the operation layer.
- *
- * `Archive\ArchiveOperation` refuses any post whose status is outside
- * `Archive\ArchivableStatuses`, so `aps_archive_post()` — the entry point
- * every caller without its own pre-check reaches — cannot archive a trashed
- * post or a status a site removed via `aps_archivable_statuses`.
+ * `aps_archive_post()` refuses statuses outside `aps_archivable_statuses`.
  */
 
 /**
@@ -29,12 +24,6 @@ import {
 } from '../../config/seed';
 import { wpCliOk } from '../../config/wp-cli';
 
-/**
- * Call `aps_archive_post()` in the tests site and report its outcome.
- *
- * @param id Post id.
- * @return The call's truthiness and the post's status afterwards.
- */
 async function archiveViaApi(
 	id: number
 ): Promise< { archived: boolean; status: string } > {
@@ -49,12 +38,6 @@ async function archiveViaApi(
 	return JSON.parse( output );
 }
 
-/**
- * Move a post to the trash (no `force`).
- *
- * @param requestUtils Admin request utils.
- * @param id           Post id.
- */
 async function trash( requestUtils: RequestUtils, id: number ): Promise< void > {
 	await requestUtils.rest( {
 		method: 'DELETE',

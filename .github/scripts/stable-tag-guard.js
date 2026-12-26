@@ -1,23 +1,14 @@
 /**
  * Decides whether the readme/asset fallback deploy may run for a push.
  *
- * A push that changes readme.txt's `Stable tag` is a release: the tag-driven
- * deploy.yml ships code, readme and assets together. Syncing that readme to
- * trunk first would point WordPress.org's Stable tag at a tag that does not
- * exist yet. So the fallback in deploy-readme.yml skips those pushes and
- * runs only when this script answers `skip=false`; a missing answer never
- * deploys.
- *
- * Called by deploy-readme.yml with the readme.txt content before and after
- * the push. Kept out of the workflow so it can be unit tested — see
- * stable-tag-guard.test.js.
+ * A push that changes readme.txt's `Stable tag` is a release, which deploy.yml
+ * ships. Syncing that readme first would point WordPress.org at a tag that
+ * does not exist yet.
  */
 
 'use strict';
 
 /**
- * Reads the Stable tag value from readme.txt content.
- *
  * @param {string} text readme.txt content, any line ending.
  * @return {string|null} The trimmed value, or null when there is no usable line.
  */
@@ -74,12 +65,11 @@ if ( require.main === module ) {
 		process.exit( 1 );
 	}
 
-	// An unreadable "before" is the same case as an empty one: no history.
 	let beforeText = '';
 	try {
 		beforeText = fs.readFileSync( beforePath, 'utf8' );
 	} catch ( error ) {
-		// Falls through to the empty-before skip.
+		// Treated as an empty "before".
 	}
 
 	const { skip, reason } = decide( beforeText, afterText );

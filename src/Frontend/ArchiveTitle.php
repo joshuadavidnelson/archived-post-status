@@ -105,8 +105,6 @@ final class ArchiveTitle implements HookableInterface {
 
 		if ( ! empty( $label ) ) {
 
-			// Post-safe HTML is allowed, as in the title itself, so a site can
-			// wrap its label in markup.
 			$safe_strings = array_filter( array_map( 'wp_kses_post', array( $label, $sep ) ) );
 
 			$title = $before ? implode( '', $safe_strings ) . $title : $title . implode( '', array_reverse( $safe_strings ) );

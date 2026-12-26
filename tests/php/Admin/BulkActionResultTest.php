@@ -104,9 +104,6 @@ class BulkActionResultTest extends TestCase {
 	}
 
 	/**
-	 * apply_to_url() includes 'aps_locked=N' when at least one locked post was
-	 * recorded. The unarchive action contributes its own query_arg ('unarchived').
-	 *
 	 * @covers ArchivedPostStatus\Admin\BulkActionResult::apply_to_url
 	 */
 	public function test_apply_to_url_adds_locked_arg_when_recorded() {
@@ -217,11 +214,6 @@ class BulkActionResultTest extends TestCase {
 	}
 
 	/**
-	 * apply_to_url() emits the per-bucket query args AND an aggregate
-	 * `aps_skipped=N` arg when any reason bucket is non-zero. Documents the
-	 * URL contract NoticeBuilder consumes for the "X skipped"
-	 * banner.
-	 *
 	 * @covers ArchivedPostStatus\Admin\BulkActionResult::apply_to_url
 	 * @covers ArchivedPostStatus\Admin\BulkActionResult::skipped_count
 	 */

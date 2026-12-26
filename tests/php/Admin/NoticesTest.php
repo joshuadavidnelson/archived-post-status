@@ -323,11 +323,6 @@ class NoticesTest extends TestCase {
 	// pluralization or the message string surfaces in CI.
 
 	/**
-	 * When the `aps_locked` query var is set (one or more posts were skipped
-	 * during a bulk archive because someone else was editing them), the
-	 * rendered notice is led by the skipped total and names the lock as the
-	 * reason.
-	 *
 	 * @covers ArchivedPostStatus\Admin\Notices::display_notices
 	 */
 	public function test_notice_for_locked_posts_includes_skipped_lead_and_locked_reason() {

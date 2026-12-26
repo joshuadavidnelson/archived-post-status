@@ -4,13 +4,11 @@
 	 *
 	 * The server side (Admin\PostEditor) enqueues this for supported post types
 	 * and localizes `archivedPostStatus.canArchive` / `.archiveUrl` /
-	 * `.archivableStatuses`. The status is read from the editor store, which
-	 * follows every save: a new post gets its button once it is first saved.
+	 * `.archivableStatuses`.
 	 *
 	 * @param {Object} globals Host globals: wp.data/element/plugins/editor/
 	 *                         editPost/i18n, archivedPostStatus, confirm.
-	 * @return {?Object} The element tree, or null when the user cannot archive
-	 *                   or the saved post has no archivable status.
+	 * @return {?Object} The element tree, or null when the post cannot be archived.
 	 */
 	function apsArchiveButton( globals ) {
 		const el = globals.wp.element.createElement;

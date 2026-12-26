@@ -199,8 +199,6 @@ namespace {
 		}
 
 		/**
-		 * An archived post is unarchived whatever its type.
-		 *
 		 * @covers ArchivedPostStatus\CLI\UnarchiveCommand::validate
 		 */
 		public function test_unarchives_an_archived_post_of_an_unsupported_type() {

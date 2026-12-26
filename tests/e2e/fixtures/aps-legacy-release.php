@@ -1,25 +1,9 @@
 <?php
 /**
- * E2E mu-plugin fixture: run the site on the 0.3.13 release.
+ * E2E mu-plugin fixture: run the unmodified 0.3.13 release in `legacy/` in place
+ * of the plugin under test. Switching it off is the upgrade.
  *
  * TOGGLE: option `aps_test_legacy_release_enabled`, boolean, default OFF.
- *
- *   REST:   PUT /wp-json/wp/v2/settings { "aps_test_legacy_release_enabled": true }
- *   WP-CLI: wp option update aps_test_legacy_release_enabled 1
- *           wp option update aps_test_legacy_release_enabled 0
- *
- * While on, the plugin under test is left out of the active plugins and the
- * 0.3.13 release loads in its place, so content archived in that state was
- * written by the code real sites are upgrading from. Switching the option off
- * is the upgrade: the next request runs the plugin under test over whatever
- * 0.3.13 left in the database.
- *
- * `legacy/0.3.13/` holds that release's PHP files, unmodified, from the
- * `0.3.13` git tag. WordPress does not load mu-plugins from subdirectories, so
- * they stay inert until this file requires them.
- *
- * Both releases declare the same `aps_*` functions; the filter below is what
- * keeps them from ever loading in one request.
  *
  * @package ArchivedPostStatus\TestFixtures
  */

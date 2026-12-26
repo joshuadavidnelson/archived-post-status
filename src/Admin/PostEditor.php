@@ -37,9 +37,7 @@ final class PostEditor implements HookableInterface {
 	 * Add the archive button to the classic editor submit box.
 	 *
 	 * Gates on post type before capability, so the button never renders for an
-	 * unsupported post type regardless of the capability result. A post that
-	 * is not in an archivable status, such as one never saved or one already
-	 * archived, gets no button either.
+	 * unsupported post type regardless of the capability result.
 	 *
 	 * @since 0.4.0
 	 *

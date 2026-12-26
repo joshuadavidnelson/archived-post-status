@@ -233,12 +233,6 @@ class PostListTest extends TestCase {
 	}
 
 	/**
-	 * query_vars() also carries the four reason-skip buckets
-	 * (`aps_locked`, `denied`, `not_found`, `wrong_status`) plus the aggregate
-	 * `aps_skipped` counter that NoticeBuilder reads back from the redirect URL.
-	 * Missing any of these means a fresh page load can't recover that part
-	 * of the notice.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostList::query_vars
 	 */
 	public function test_query_vars_adds_all_reason_bucket_keys() {

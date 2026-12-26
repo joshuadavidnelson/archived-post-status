@@ -80,7 +80,6 @@ final class NoticeBuilder {
 			}
 		}
 
-		// A hand-edited URL may carry reasons without a total; the bucket sum then leads.
 		$total = (int) get_query_var( NoticeQueryArg::Skipped->value, false );
 		if ( $total <= 0 ) {
 			$total = array_sum( $buckets );
@@ -94,14 +93,12 @@ final class NoticeBuilder {
 	}
 
 	/**
-	 * Build the single skip notice: the skipped total, then the per-reason
-	 * breakdown.
+	 * Build the skip notice.
 	 *
 	 * @since 0.4.0
 	 *
 	 * @param int                $total   Number of skipped posts.
-	 * @param array<string, int> $buckets Non-zero post count per reason, keyed by
-	 *                                    {@see self::BUCKET_NAMES} entry, in display order.
+	 * @param array<string, int> $buckets Non-zero post count per reason, in display order.
 	 * @return string The translation-ready notice.
 	 */
 	public function build_skipped_notice( int $total, array $buckets ): string {
@@ -128,7 +125,7 @@ final class NoticeBuilder {
 	}
 
 	/**
-	 * Format one reason's count for the skip notice's breakdown.
+	 * Format one reason's count.
 	 *
 	 * The strings stay inline in each `match` arm because i18n scanners require
 	 * literal arguments to `_n()`.

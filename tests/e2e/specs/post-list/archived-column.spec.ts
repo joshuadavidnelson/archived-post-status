@@ -254,11 +254,6 @@ test.describe( 'post list: archived column', () => {
 		} );
 	}
 
-	// `aps_enable_archive_meta` is the single switch for archive metadata:
-	// `Plugin::hookables()` omits the column and its sort along with the
-	// listener, so the archived view renders core's columns only. One test
-	// per post type: the column registers per type, so a gate that missed a
-	// type would leave an empty column behind there.
 	for ( const postType of POST_TYPES ) {
 		test( `${ postType.label }: the column is absent when archive meta is disabled`, async ( {
 			admin,

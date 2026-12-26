@@ -170,8 +170,7 @@ final class PostList implements HookableInterface {
 	 * Add an Unarchive & Archive link to the post row actions.
 	 *
 	 * Registered unconditionally rather than per post type, so per-post-type
-	 * filtering happens at call time in {@see RowActionPolicy::for_post()},
-	 * which always sees the live list.
+	 * filtering happens at call time in {@see RowActionPolicy::for_post()}.
 	 *
 	 * @since 0.4.0
 	 * @param array<string, string> $actions Current post row actions (action key => HTML link).

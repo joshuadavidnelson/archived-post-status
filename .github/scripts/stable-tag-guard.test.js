@@ -9,13 +9,6 @@ const { stableTag, decide } = require( './stable-tag-guard' );
 
 const SCRIPT = path.resolve( __dirname, 'stable-tag-guard.js' );
 
-/**
- * Builds a readme.txt header with the given Stable tag line.
- *
- * @param {string|null} tagLine The full "Stable tag" line, or null to omit it.
- * @param {string}      eol     Line ending.
- * @return {string} Readme content.
- */
 const readme = ( tagLine, eol = '\n' ) =>
 	[ '=== Archived Post Status ===', 'Requires PHP:      8.1', ...( tagLine === null ? [] : [ tagLine ] ), 'License:           GPL-2.0+', '' ].join( eol );
 
@@ -105,26 +98,12 @@ describe( 'the CLI wrapper', () => {
 		fs.rmSync( dir, { recursive: true, force: true } );
 	} );
 
-	/**
-	 * Writes a file in the temp dir.
-	 *
-	 * @param {string} name    File name.
-	 * @param {string} content File content.
-	 * @return {string} The path.
-	 */
 	const write = ( name, content ) => {
 		const file = path.join( dir, name );
 		fs.writeFileSync( file, content );
 		return file;
 	};
 
-	/**
-	 * Runs the script the way deploy-readme.yml does.
-	 *
-	 * @param {string[]}    args       CLI arguments.
-	 * @param {string|null} outputPath GITHUB_OUTPUT, or null to leave it unset.
-	 * @return {Object} The spawn result.
-	 */
 	const run = ( args, outputPath = output ) => {
 		const env = { ...process.env };
 		delete env.GITHUB_OUTPUT;

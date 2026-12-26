@@ -20,14 +20,10 @@ use ArchivedPostStatus\Hooks\HookDescriptor;
  *
  * 1. `action=edit&message=1`, core's post-save redirect — sent to the list
  *    table rather than back into the editor.
- * 2. `action=edit` without `message=1`, which core answers with the editor —
- *    stopped with wp_die().
- * 3. An empty action, which core redirects to the list table — also stopped
- *    with wp_die().
+ * 2. `action=edit` without `message=1` — stopped with wp_die().
+ * 3. An empty action — also stopped with wp_die().
  *
- * A user who cannot view the post gets core's response for every request, the
- * same one core gives for a post they cannot edit, so the plugin's message
- * never reveals the post's status.
+ * A user who cannot view the post gets core's own response.
  * Every other action proceeds to core. That is safe on its own:
  * `deny_editing_archived()`'s map_meta_cap deny blocks a real save inside
  * core's `edit_post()`, and destructive actions gate on `delete_post`, which
@@ -64,24 +60,17 @@ final class PostEditorGuard implements HookableInterface {
 	 * type primitives rather than `edit_post`, so this deny cannot lock a post
 	 * out of being unarchived or hide it from its own author.
 	 *
-	 * Core answers some other capabilities by asking `edit_post`, so the deny
-	 * also reaches reading an archived post in the admin and moderating its
-	 * comments. It is lifted there: read-only covers editing the post.
-	 *
 	 * @since 0.4.0
 	 * @param array<int, string> $caps    Primitive capabilities required.
 	 * @param string             $cap     The meta capability being mapped.
 	 * @param int                $user_id The user ID being checked.
-	 * @param array<int, mixed>  $args    Context arguments; for post capabilities
-	 *                                    [0] is the post ID or object.
+	 * @param array<int, mixed>  $args    Context arguments.
 	 * @return array<int, string>
 	 *
 	 * @SuppressWarnings("PHPMD.StaticAccess") -- read-only policy and primitive lookups.
 	 */
 	public function deny_editing_archived( array $caps, string $cap, int $user_id, array $args ): array {
-		// map_meta_cap runs on every current_user_can() call that carries an
-		// argument, so bail on the mode before get_post() queries the database.
-		// Matching $cap needs the post's type, so the post is resolved before it.
+		// Runs on most capability checks, so bail before get_post().
 		if ( empty( $args[0] ) || ! ReadOnlyPolicy::enabled() ) {
 			return $caps;
 		}
@@ -105,8 +94,8 @@ final class PostEditorGuard implements HookableInterface {
 	}
 
 	/**
-	 * Lift this guard's deny from a capability that core answers by asking
-	 * `edit_post`: `edit_comment`, and `read_post` in some cases.
+	 * Lift the deny from `edit_comment` and `read_post`, which core maps
+	 * through `edit_post`, so comments can still be moderated.
 	 *
 	 * @since 0.4.0
 	 * @param array<int, string> $caps    Primitive capabilities required.
@@ -130,11 +119,8 @@ final class PostEditorGuard implements HookableInterface {
 	}
 
 	/**
-	 * The post named by a `read_post` check that core answers by asking
-	 * `edit_post`, or null when it answers another way.
-	 *
-	 * Core asks `edit_post` when the post's status is neither public nor
-	 * private and the user is not its author.
+	 * The post, if core maps `read_post` through `edit_post` for it. Mirrors
+	 * the conditions in map_meta_cap().
 	 *
 	 * @since 0.4.0
 	 * @param int   $user_id The user ID being checked.
@@ -153,8 +139,7 @@ final class PostEditorGuard implements HookableInterface {
 	}
 
 	/**
-	 * Remove one `do_not_allow`, the one this guard appended. Any other, from
-	 * core or another plugin, stays.
+	 * Remove one `do_not_allow`; any from core or another plugin stays.
 	 *
 	 * @since 0.4.0
 	 * @param array<int, string> $caps Primitive capabilities required.
@@ -170,11 +155,8 @@ final class PostEditorGuard implements HookableInterface {
 	}
 
 	/**
-	 * The post a capability check names, or null when its argument is not a
-	 * post ID or object.
-	 *
-	 * Some capabilities carry another kind of object: core passes a
-	 * `WP_Block_Editor_Context` with `edit_block_binding`.
+	 * The post named by a capability argument, which can be another kind of
+	 * object, such as the `WP_Block_Editor_Context` of `edit_block_binding`.
 	 *
 	 * @since 0.4.0
 	 * @param mixed $arg First argument of the capability check.
@@ -212,8 +194,7 @@ final class PostEditorGuard implements HookableInterface {
 			return;
 		}
 
-		// A user who cannot view the post gets core's response unchanged; the
-		// plugin's message would disclose its status.
+		// The plugin's message would disclose the post's status.
 		if ( ! aps_current_user_can_view( $post->ID ) ) {
 			return;
 		}
@@ -236,8 +217,7 @@ final class PostEditorGuard implements HookableInterface {
 	}
 
 	/**
-	 * The post this request targets, or null when there is no post id or no
-	 * such post.
+	 * The post this request targets, if any.
 	 *
 	 * @since 0.4.0
 	 * @return \WP_Post|null
@@ -277,10 +257,6 @@ final class PostEditorGuard implements HookableInterface {
 
 	/**
 	 * Whether the guard stops an action as an editor request.
-	 *
-	 * `action=edit` renders the editor; the empty action is stopped alongside
-	 * it. Every other post.php action — trash, untrash, delete, unarchive —
-	 * passes through to core.
 	 *
 	 * @since 0.4.0
 	 * @param string $action The request's action.

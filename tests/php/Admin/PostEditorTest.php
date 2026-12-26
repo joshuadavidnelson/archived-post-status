@@ -186,19 +186,6 @@ class PostEditorTest extends TestCase {
 	// tests/php/Admin/PostEditorGuardTest.php.
 
 	/**
-	 * enqueue_scripts() registers the 'aps-block-editor' handle with
-	 * exactly the script modules assets/js/block-editor.js calls at
-	 * runtime: `wp.data.useSelect`, `wp.editor.PluginPostStatusInfo`,
-	 * `wp.element.createElement`, `wp.plugins.registerPlugin`,
-	 * `wp.editPost.PluginPostStatusInfo` (before WordPress 6.6), and
-	 * `wp.i18n.__`. The previous `wp-blocks`, `wp-dom-ready`, `wp-hooks`
-	 * handles are dropped — block-editor.js calls none of
-	 * wp.blocks/wp.domReady/wp.hooks, and WP core's own `wp-edit-post`
-	 * handle already carries whatever transitive dependencies it needs. A
-	 * missing dependency here means the bundle can throw a ReferenceError
-	 * before the script boots; a stale one means dead weight loads on
-	 * every post editor screen for nothing.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditor::enqueue_scripts
 	 */
 	public function test_enqueue_scripts_registers_block_editor_script_with_required_dependencies() {
@@ -370,13 +357,8 @@ class PostEditorTest extends TestCase {
 	}
 
 	/**
-	 * A post with no archivable status gets no Archive link: a never-saved
-	 * post has nothing to archive, and an archived one is already there.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditor::post_submitbox_archive_button
 	 * @dataProvider unarchivable_status_provider
-	 *
-	 * @param string $status The post's status.
 	 */
 	public function test_post_submitbox_archive_button_emits_nothing_for_unarchivable_status( string $status ) {
 		\WP_Mock::userFunction( 'get_the_ID' )->andReturn( 7 );
@@ -392,17 +374,13 @@ class PostEditorTest extends TestCase {
 		$this->assertSame( '', ob_get_clean() );
 	}
 
-	/**
-	 * @return iterable<string, array{0: string}>
-	 */
 	public function unarchivable_status_provider(): iterable {
 		yield 'never saved'      => array( 'auto-draft' );
 		yield 'already archived' => array( 'archive' );
 	}
 
 	/**
-	 * The block editor saves without reloading, so its script receives the
-	 * archivable statuses and checks the live one itself.
+	 * The block editor saves without reloading, so its script checks the live status.
 	 *
 	 * @covers ArchivedPostStatus\Admin\PostEditor::enqueue_scripts
 	 */

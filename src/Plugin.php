@@ -77,9 +77,6 @@ final class Plugin {
 	 * `map_meta_cap` filter runs on every capability check anywhere — front
 	 * end, REST, CLI.
 	 *
-	 * `aps_enable_archive_meta` gates every consumer of archive metadata: the
-	 * listener that records it and the admin column and sort that display it.
-	 *
 	 * @return Contracts\HookableInterface[]
 	 */
 	private function hookables(): array {

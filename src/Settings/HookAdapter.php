@@ -11,9 +11,8 @@ use ArchivedPostStatus\Hooks\HookDescriptor;
 /**
  * Adapts stored settings values into the plugin's filter system.
  *
- * Registers at priority 5 on each plugin filter it controls. Callbacks run in
- * priority order, so a site filter at the default priority (10) receives the
- * stored value, else the plugin default, and has the final say over it.
+ * Registers at priority 5, so a site filter at the default priority (10) has
+ * the final say.
  *
  * Reads from Store and returns values on filters — no UI, no admin menu, no
  * form handling.
@@ -77,8 +76,6 @@ final class HookAdapter implements HookableInterface {
 
 	/**
 	 * Return the stored read-only setting, else the plugin default.
-	 *
-	 * A stored `null` falls through to the incoming value.
 	 *
 	 * @param bool $default The incoming filter value.
 	 * @return bool

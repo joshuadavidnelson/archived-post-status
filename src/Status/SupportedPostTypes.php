@@ -27,14 +27,8 @@ final class SupportedPostTypes {
 	 * Memoized per request: this runs several times per list-table row via
 	 * `aps_is_supported_post_type()`, and get_post_types() plus two
 	 * apply_filters() passes each time added up. The memo starts at
-	 * `wp_loaded`, after every `init` callback: an earlier call, such as
-	 * {@see PostStatus::register_status()}'s, runs before themes have
-	 * registered their post types and would otherwise drop them for the whole
-	 * request.
-	 *
-	 * Anything registering a post type or changing the filters after
-	 * `wp_loaded` must call {@see reset()} or the change waits for the next
-	 * request.
+	 * `wp_loaded`, so types that a theme registers on `init` are included.
+	 * Later changes need {@see reset()}.
 	 *
 	 * @since 0.4.0
 	 * @return array<int|string, string> List of supported post type slugs.

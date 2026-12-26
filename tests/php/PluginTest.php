@@ -189,11 +189,6 @@ class PluginTest extends TestCase {
 	}
 
 	/**
-	 * `aps_enable_archive_meta` is the single switch for archive metadata: with
-	 * it off, the admin column that displays the metadata and the sort that
-	 * orders by it are omitted along with the listener that records it. The
-	 * rest of the admin set is unaffected.
-	 *
 	 * @covers ArchivedPostStatus\Plugin::hookables
 	 */
 	public function test_hookables_omits_archive_column_and_sort_in_admin_when_filter_returns_false() {
@@ -213,10 +208,6 @@ class PluginTest extends TestCase {
 	}
 
 	/**
-	 * Every consumer of the switch reads one evaluation, so a callback with
-	 * side effects or a changing answer cannot split the listener from the
-	 * column.
-	 *
 	 * @covers ArchivedPostStatus\Plugin::hookables
 	 */
 	public function test_hookables_applies_archive_meta_filter_once_per_call() {
