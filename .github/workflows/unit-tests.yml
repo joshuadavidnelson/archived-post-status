@@ -19,41 +19,21 @@ jobs:
     runs-on: "ubuntu-latest"
     strategy:
       matrix:
-        php-versions: ['8.1', '8.2', '8.3', '8.4']
+        php-versions: ['8.2', '8.3', '8.4', '8.5']
 
     steps:
     - name: "Checkout"
-      uses: "actions/checkout@v6"
+      uses: "actions/checkout@v7"
 
-    - name: "Set PHP version"
-      uses: "shivammathur/setup-php@v2"
+    - name: "Set up PHP and Composer"
+      # No coverage driver: these legs exist to prove the suite runs on every
+      # supported PHP, and the coverage job below owns measurement.
+      uses: "./.github/actions/setup-php-composer"
       with:
         php-version: ${{ matrix.php-versions }}
-        # Coverage is collected on the newest matrix leg only — the other
-        # legs exist for runtime compatibility, not coverage duplication.
-        coverage: ${{ matrix.php-versions == '8.4' && 'xdebug' || 'none' }}
-        tools: phpunit, phpunit-polyfills, composer:v2
-      env:
-        debug: true
-
-    - name: "Cache Composer dependencies"
-      uses: "actions/cache@v4"
-      with:
-        path: vendor
-        key: composer-${{ matrix.php-versions }}-${{ hashFiles('composer.lock') }}
-        restore-keys: |
-          composer-${{ matrix.php-versions }}-
-          composer-
-
-    - name: "Install dependencies"
-      run: "composer install"
 
     - name: "PHPUnit Tests"
       run: 'composer phpunit'
-
-    - name: "Coverage report"
-      if: ${{ matrix.php-versions == '8.4' }}
-      run: 'composer phpunit:coverage'
 
   jest:
     name: "Javascript Unit Tests"
@@ -61,16 +41,24 @@ jobs:
 
     steps:
     - name: "Checkout"
-      uses: "actions/checkout@v6"
+      uses: "actions/checkout@v7"
 
     - name: "Setup Node.js"
       uses: "actions/setup-node@v5"
       with:
-        node-version: '20'
+        node-version: '26'
         cache: 'npm'
 
     - name: "Install npm dependencies"
-      run: "npm install"
+      # ci, not install: it installs strictly from the lock file and fails
+      # loudly when package.json and the lock file have drifted apart.
+      run: "npm ci"
 
-    - name: "Run Jest tests with coverage thresholds"
-      run: "npm run test:coverage"
+    - name: "Run Jest tests"
+      run: "npm test"
+
+    - name: "Run workflow script tests"
+      # Separate config and suite from the shipped assets/js code above —
+      # sharing the job only to reuse the node_modules already installed.
+      run: "npm run test:workflows"
+

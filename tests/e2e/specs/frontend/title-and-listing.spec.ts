@@ -140,7 +140,7 @@ test.describe( 'frontend: archived posts are excluded from the blog listing', ()
 		// The control post proves the listing rendered at all, so the absence
 		// assertion below cannot pass vacuously.
 		await expect(
-			page.getByRole( 'link', { name: visibleTitle } )
+			page.getByRole( 'link', { name: visibleTitle, exact: true } )
 		).toBeVisible();
 		await expect( page.getByText( hiddenTitle ) ).toHaveCount( 0 );
 	} );

@@ -21,7 +21,7 @@
     }
   ],
   "require": {
-    "php": ">=8.1",
+    "php": ">=8.2",
     "composer/installers": "^2.0"
   },
   "scripts": {
@@ -40,6 +40,9 @@
     "phpunit:coverage": [
       "@php -dpcov.enabled=0 -dxdebug.mode=coverage ./vendor/bin/phpunit --coverage-text"
     ],
+"phpunit:coverage-clover": [
+  "@php -dpcov.enabled=0 -dxdebug.mode=coverage ./vendor/bin/phpunit --coverage-clover coverage/php-clover.xml"
+],
     "phpunit:coverage-html": [
       "@php -dpcov.enabled=0 -dxdebug.mode=coverage ./vendor/bin/phpunit --coverage-html coverage"
     ],
@@ -51,6 +54,10 @@
     ],
     "phpmetrics": [
       "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --report-html=reports/metrics --report-json=reports/metrics.json src/"
+    ],
+    "phpmetrics-summary": [
+      "@php -r \"is_dir('reports') || mkdir('reports', 0777, true);\"",
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --composer=false --report-summary-json=reports/metrics-summary.json src/"
     ]
   },
   "require-dev": {
@@ -66,7 +73,7 @@
     "sirbrillig/phpcs-variable-analysis": "^2.12",
     "automattic/vipwpcs": "^3.0",
     "doctrine/instantiator": "^1.5",
-    "php-stubs/wordpress-stubs": "^6.9",
+    "php-stubs/wordpress-stubs": "^7.1",
     "johnbillion/wp-compat": "^1.4",
     "phpmd/phpmd": "^2.15",
     "phpmetrics/phpmetrics": "^2.8",
@@ -75,7 +82,7 @@
   "prefer-stable": true,
   "config": {
     "platform": {
-      "php": "8.1"
+      "php": "8.2"
     },
     "allow-plugins": {
       "composer/installers": true,

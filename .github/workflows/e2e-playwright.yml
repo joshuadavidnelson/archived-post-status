@@ -31,18 +31,16 @@ jobs:
         # is "current WP on every supported PHP" plus one older WP and one newer
         # WP on the version we develop against.
         include:
-        # readme.txt "Requires PHP: 8.1" - the floor has to run green.
+        # readme.txt "Requires PHP: 8.2" - the floor has to run green.
         - wp: "latest"
-          php: "8.1"
+          php: "8.2"
         # .wp-env.json phpVersion - parity with local development.
         - wp: "latest"
           php: "8.3"
         # Top of the PHP range the unit-test matrix already covers.
         - wp: "latest"
           php: "8.4"
-        # The declared "Tested up to: 7.0" line, at its newest patch. WordPress.org
-        # only accepts major.minor in that header, so the readme says 7.0 while
-        # this pins the actual build the claim was verified against.
+        # One older WordPress, pinned to an exact build so the leg is reproducible.
         - wp: "7.0.2"
           php: "8.3"
         # Development WordPress, for early warning on upstream core changes.

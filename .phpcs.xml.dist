@@ -24,7 +24,7 @@
 	<arg name="parallel" value="8"/>
 
 	<!-- Rules: Check PHP version compatibility -->
-	<config name="testVersion" value="8.1-"/>
+	<config name="testVersion" value="8.2-"/>
 
 	<!-- https://github.com/PHPCompatibility/PHPCompatibilityWP -->
 	<rule ref="PHPCompatibilityWP">
@@ -34,23 +34,11 @@
 	</rule>
 
 	<!-- Rules: VIP Coding Standards -->
-	<config name="minimum_supported_wp_version" value="5.9"/>
+	<config name="minimum_supported_wp_version" value="6.1"/>
 	<rule ref="WordPress-VIP-Go">
 		<!-- Exclude overly strict prefix rules that don't recognize aps_ as valid -->
 		<exclude name="WordPress.NamingConventions.PrefixAllGlobals.ShortPrefixPassed"/>
-		<exclude name="WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound"/>
-		<exclude name="WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound"/>
 		<exclude name="WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound"/>
-		<!-- Exclude JS scanning rules that cause deprecation warnings -->
-		<exclude name="WordPressVIPMinimum.JS"/>
-		<!-- Exclude WordPress file naming conventions to allow modern PHP naming -->
-		<exclude name="WordPress.Files.FileName"/>
-		<!-- Exclude false positive escaping warnings for wp_die() calls -->
-		<exclude name="WordPress.Security.EscapeOutput.OutputNotEscaped"/>
-		<!-- Exclude nonce verification warnings for admin context $_GET access -->
-		<exclude name="WordPress.Security.NonceVerification.Recommended"/>
-		<!-- Exclude input sanitization warnings for common $_GET['post'] patterns -->
-		<exclude name="WordPress.Security.ValidatedSanitizedInput.InputNotSanitized"/>
 	</rule>
 
 	<!-- Variable Analysis -->
