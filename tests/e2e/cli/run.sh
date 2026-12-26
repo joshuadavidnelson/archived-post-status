@@ -314,30 +314,28 @@ assert_status publish "${DEFER_POST}" 'deferred-counting post is restored'
 # The flag is only visible inside the process that set it, hence `wp eval`.
 DEFER_SUCCESS_POST="$( create_post publish 'CLI defer success' )"
 
-run_wp eval "
-\$command = new \\ArchivedPostStatus\\CLI\\ArchiveCommand();
-\$result  = \$command->run( ${DEFER_SUCCESS_POST}, array( 'defer-term-counting' => true ) );
-echo wp_json_encode( array(
-	'success'  => \$result->is_success,
-	'deferred' => wp_defer_term_counting(),
-) );
+# The shutdown function runs even though a failed command exits.
+DEFER_EVAL="
+register_shutdown_function( static function () {
+	echo 'deferred=' . wp_json_encode( wp_defer_term_counting() );
+} );
+"
+
+run_wp eval "${DEFER_EVAL}
+( new \\ArchivedPostStatus\\CLI\\Commands() )->archive( array( '${DEFER_SUCCESS_POST}' ), array( 'defer-term-counting' => true ) );
 "
 assert_exit 0 'eval harness ran for the success path'
-assert_eq '{"success":true,"deferred":false}' "${WP_OUT}" 'term counting is restored after a successful archive'
+assert_contains "${WP_OUT}" 'deferred=false' 'term counting is restored after a successful archive'
+assert_status archive "${DEFER_SUCCESS_POST}" 'post archived with deferred counting is archived'
 
 DEFER_FAILURE_POST="$( create_post publish 'CLI defer failure' )"
 
-run_wp eval "
+run_wp eval "${DEFER_EVAL}
 add_filter( 'aps_pre_archive_post', '__return_false' );
-\$command = new \\ArchivedPostStatus\\CLI\\ArchiveCommand();
-\$result  = \$command->run( ${DEFER_FAILURE_POST}, array( 'defer-term-counting' => true ) );
-echo wp_json_encode( array(
-	'success'  => \$result->is_success,
-	'deferred' => wp_defer_term_counting(),
-) );
+( new \\ArchivedPostStatus\\CLI\\Commands() )->archive( array( '${DEFER_FAILURE_POST}' ), array( 'defer-term-counting' => true ) );
 "
-assert_exit 0 'eval harness ran for the failure path'
-assert_eq '{"success":false,"deferred":false}' "${WP_OUT}" 'term counting is restored after a failed archive'
+assert_exit 1 'a failed archive exits 1'
+assert_contains "${WP_OUT}" 'deferred=false' 'term counting is restored after a failed archive'
 assert_status publish "${DEFER_FAILURE_POST}" 'vetoed post keeps its status'
 
 # 7. Unsupported post type is rejected first

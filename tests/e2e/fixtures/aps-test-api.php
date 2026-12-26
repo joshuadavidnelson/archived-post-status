@@ -236,7 +236,14 @@ add_action(
 				'methods'             => 'GET',
 				'permission_callback' => 'aps_test_api_can_manage',
 				'callback'            => static function () {
-					$notices      = new \ArchivedPostStatus\Admin\NoticeBuilder();
+					// The message builders are private, so the specs read them by reflection.
+					$call    = static fn( string $method, ...$args ) => ( new ReflectionMethod( \ArchivedPostStatus\Admin\Notices::class, $method ) )
+						->invoke( new \ArchivedPostStatus\Admin\Notices(), ...$args );
+					$agent   = static fn( int $user_id ) => ( new ReflectionMethod( \ArchivedPostStatus\Admin\ArchiveColumn::class, 'archiver_name' ) )
+						->invoke( new \ArchivedPostStatus\Admin\ArchiveColumn(), $user_id );
+					// translate() keeps `wp i18n make-pot` from extracting these.
+					$string  = static fn( string $text ) => translate( $text, 'archived-post-status' );
+
 					$locked       = \ArchivedPostStatus\Admin\NoticeQueryArg::Locked->value;
 					$denied       = \ArchivedPostStatus\Admin\NoticeQueryArg::Denied->value;
 					$not_found    = \ArchivedPostStatus\Admin\NoticeQueryArg::NotFound->value;
@@ -245,21 +252,22 @@ add_action(
 					return rest_ensure_response(
 						array(
 							'read_only_message'        => \ArchivedPostStatus\Admin\PostEditorGuard::read_only_message(),
-							'archive_row_action'       => \ArchivedPostStatus\Admin\RowActionPolicy::archive_label(),
-							'unarchive_row_action'     => \ArchivedPostStatus\Admin\RowActionPolicy::unarchive_label(),
-							'archived_column_label'    => \ArchivedPostStatus\Admin\ArchiveColumnCellRenderer::column_label(),
-							'system_attribution'       => \ArchivedPostStatus\Admin\ArchiveColumnCellRenderer::system_attribution_label(),
-							'unknown_attribution'      => \ArchivedPostStatus\Admin\ArchiveColumnCellRenderer::unknown_attribution_label(),
-							'attribution_template'     => \ArchivedPostStatus\Admin\ArchiveColumnCellRenderer::attribution_template(),
-							'undo_label'               => \ArchivedPostStatus\Admin\NoticeBuilder::undo_label(),
-							'archived_notice_one'      => $notices->build_archive_notice( 1, array(), 'post' ),
-							'archived_notice_many'     => $notices->build_archive_notice( 2, array(), 'post' ),
-							'unarchived_notice_one'    => $notices->build_unarchive_notice( 1, array() ),
-							'unarchived_notice_many'   => $notices->build_unarchive_notice( 2, array() ),
-							'skipped_locked_one'       => $notices->build_skipped_notice( 1, array( $locked => 1 ) ),
-							'skipped_denied_one'       => $notices->build_skipped_notice( 1, array( $denied => 1 ) ),
-							'skipped_wrong_status_one' => $notices->build_skipped_notice( 1, array( $wrong_status => 1 ) ),
-							'skipped_mixed_three'      => $notices->build_skipped_notice(
+							'archive_row_action'       => $string( 'Archive' ),
+							'unarchive_row_action'     => $string( 'Unarchive' ),
+							'archived_column_label'    => \ArchivedPostStatus\Status\ArchiveLabel::value(),
+							'system_attribution'       => $agent( 0 ),
+							'unknown_attribution'      => $agent( PHP_INT_MAX ),
+							'attribution_template'     => $string( 'Archived by %1$s' ),
+							'undo_label'               => $string( 'Undo' ),
+							'archived_notice_one'      => $call( 'build_archive_notice', 1, array(), 'post' ),
+							'archived_notice_many'     => $call( 'build_archive_notice', 2, array(), 'post' ),
+							'unarchived_notice_one'    => $call( 'build_unarchive_notice', 1, array() ),
+							'unarchived_notice_many'   => $call( 'build_unarchive_notice', 2, array() ),
+							'skipped_locked_one'       => $call( 'build_skipped_notice', 1, array( $locked => 1 ) ),
+							'skipped_denied_one'       => $call( 'build_skipped_notice', 1, array( $denied => 1 ) ),
+							'skipped_wrong_status_one' => $call( 'build_skipped_notice', 1, array( $wrong_status => 1 ) ),
+							'skipped_mixed_three'      => $call(
+								'build_skipped_notice',
 								3,
 								array(
 									$locked    => 1,
