@@ -270,7 +270,7 @@ Props [fjarrett](https://github.com/fjarrett)
 
 = 0.4.0 =
 
-Major rewrite. PHP 8.2+ and WordPress 6.1+ required. Eleven 0.3.x global functions removed, and unhooking no longer works. Archiving is limited to public post types, and archived posts are hidden from the "All" list. See the changelog, including the migration note for sites filtering `aps_post_status_slug`.
+Major rewrite. Needs PHP 8.2+ and WordPress 6.1+. Eleven 0.3.x functions removed; unhooking no longer works. Archiving is limited to public post types, and archived posts are hidden from the "All" list. See the changelog, including the migration note for sites filtering `aps_post_status_slug`.
 
 = 0.3.13 - Oct 20, 2026 =
 - Fix the Archived edit lock and post-save redirect on post.php not firing since 0.3.9 (backported from 0.4.0)
