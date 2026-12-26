@@ -96,7 +96,6 @@ Do not revisit these without a reason that addresses the failure each one preven
 - The CLI capability gate skips anonymous invocations, matching core's `wp post` commands.
 - Multisite uninstall does nothing on networks of 5,000 or more sites.
 - Uninstall does not change post statuses; a later unarchive of such a post falls back to draft.
-- `Registrar::unarchive()`'s `remove_filter()` is unreachable in a single-shot CLI process.
 
 ## Gates
 
