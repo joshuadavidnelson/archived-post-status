@@ -222,7 +222,7 @@ add_action(
 					return rest_ensure_response(
 						array(
 							'aps_settings'  => get_option( 'aps_settings', array() ),
-							'is_read_only' => aps_is_read_only(),
+							'is_read_only' => (bool) apply_filters( 'aps_is_read_only', true ),
 						)
 					);
 				},

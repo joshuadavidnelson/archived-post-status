@@ -113,7 +113,7 @@ test.describe( 'settings: read-only mode', () => {
 			'$before = \\ArchivedPostStatus\\Settings\\Store::get( "is_read_only" );' +
 				'update_option( "aps_settings", array( "is_read_only" => false ) );' +
 				'$after = \\ArchivedPostStatus\\Settings\\Store::get( "is_read_only" );' +
-				'echo wp_json_encode( array( "before" => $before, "after" => $after, "filtered" => aps_is_read_only() ) );',
+				'echo wp_json_encode( array( "before" => $before, "after" => $after, "filtered" => apply_filters( "aps_is_read_only", true ) ) );',
 		] );
 
 		expect( result.exitCode ).toBe( 0 );
@@ -149,7 +149,7 @@ test.describe( 'settings: read-only mode', () => {
 
 		const result = await wpCli( [
 			'eval',
-			'echo wp_json_encode( aps_is_read_only() );',
+			'echo wp_json_encode( apply_filters( "aps_is_read_only", true ) );',
 		] );
 		expect( result.exitCode ).toBe( 0 );
 		expect( JSON.parse( result.stdout ) ).toBe( false );
@@ -181,7 +181,7 @@ test.describe( 'settings: read-only mode', () => {
 
 		const result = await wpCli( [
 			'eval',
-			'echo wp_json_encode( aps_is_read_only() );',
+			'echo wp_json_encode( apply_filters( "aps_is_read_only", true ) );',
 		] );
 		expect( result.exitCode ).toBe( 0 );
 		expect( JSON.parse( result.stdout ) ).toBe( true );

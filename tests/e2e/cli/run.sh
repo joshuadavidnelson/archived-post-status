@@ -357,6 +357,45 @@ assert_exit_nonzero 'unarchive refuses an unsupported post type'
 assert_contains "${WP_ERR}" 'is not a supported post type' 'refusal names the post-type check'
 assert_status inherit "${UNSUPPORTED_POST}" 'refused post keeps its status'
 
+# 8. The capabilities resolve to what roles already hold
+
+section '8. aps_archive_post and aps_unarchive_post capabilities'
+
+CAP_LIVE="$( create_post publish 'CLI capability live' )"
+CAP_ARCHIVED="$( create_post publish 'CLI capability archived' )"
+run_wp post archive "${CAP_ARCHIVED}"
+
+# Prints 1 or 0 for each check.
+CAP_CHECKS="
+	echo (int) current_user_can( 'aps_archive_post', ${CAP_LIVE} ),
+		(int) current_user_can( 'aps_unarchive_post', ${CAP_ARCHIVED} ),
+		(int) current_user_can( 'aps_archive_post' ),
+		(int) current_user_can( 'aps_unarchive_post' );
+"
+
+run_wp eval "
+	\$granted = 0;
+	foreach ( wp_roles()->roles as \$role ) {
+		\$granted += count( array_intersect_key( \$role['capabilities'], array( 'aps_archive_post' => 1, 'aps_unarchive_post' => 1 ) ) );
+	}
+	echo 'granted=', \$granted;
+"
+assert_contains "${WP_OUT}" 'granted=0' 'no role is granted either capability'
+
+run_wp eval "${CAP_CHECKS}" --user="${EDITOR_LOGIN}"
+assert_contains "${WP_OUT}" '1111' 'an editor holds both'
+
+run_wp eval "${CAP_CHECKS}" --user=aps_author
+assert_contains "${WP_OUT}" '0000' "an author does not hold them for others' posts"
+
+OWN_CAP_FILTER="add_filter( 'aps_default_archive_capability', fn() => 'aps_archive_post' );"
+
+run_wp eval "${OWN_CAP_FILTER} ${CAP_CHECKS}" --user="${EDITOR_LOGIN}"
+assert_contains "${WP_OUT}" '0101' 'a site can require the capability itself'
+
+run_wp eval "${OWN_CAP_FILTER} wp_get_current_user()->allcaps['aps_archive_post'] = true; ${CAP_CHECKS}" --user=aps_author
+assert_contains "${WP_OUT}" '1010' 'and grant it to anyone'
+
 section "Result: ${PASSED} passed, ${FAILED} failed."
 
 if [ "${FAILED}" -gt 0 ]; then
