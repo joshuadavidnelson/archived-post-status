@@ -71,12 +71,10 @@ running. Two common cases:
 Use the documented filters instead. See
 [Hooks, Filters, and Actions](../extending-the-plugin/hooks-filters-and-actions.md).
 
-**`aps_is_excluded_post_type()` is deprecated.** Use
-`! aps_is_supported_post_type( $post_type )`. The old function still works and emits a
-standard deprecation notice.
-
-**`aps_post_status_slug()` is deprecated.** Use
-`apply_filters( 'aps_post_status_slug', 'archive' )`. The old function still works too.
+**Five functions are deprecated.** `aps_archived_label_string()`,
+`aps_current_user_can_view()`, `aps_is_excluded_post_type()`, `aps_is_read_only()`, and
+`aps_post_status_slug()` still work and emit a standard deprecation notice. Use the
+matching filter instead. See [PHP Functions](../extending-the-plugin/functions.md).
 
 **Five `aps_status_arg_*` filters changed their default value.** If your site depends on
 the old defaults, set them explicitly. The filters are documented with their version

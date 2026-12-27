@@ -69,25 +69,9 @@ that nothing excluded.
 
 If you use both filters, `aps_supported_post_types` is the one that decides.
 
-### Checking support in your own code
-
-Two functions read the same list:
-
-{% code overflow="wrap" %}
-```php
-// True if the post type can use the Archived status.
-aps_is_supported_post_type( 'my_custom_post_type' );
-
-// The full array of supported post type slugs.
-aps_get_supported_post_types();
-```
-{% endcode %}
-
-The older `aps_is_excluded_post_type()` is deprecated as of 0.4.0. Use
-`! aps_is_supported_post_type( $post_type )` instead. The results are not identical: the
-old function only ever checked the exclusion list, so it returned `false` for a
-non-public post type that was never excluded, while `aps_is_supported_post_type()`
-correctly returns `false` for it now. See [PHP Functions](functions.md).
+The older `aps_is_excluded_post_type()` is deprecated as of 0.4.0. It only ever checked the
+exclusion list, so it returns `false` for a non-public post type that was never excluded,
+even though 0.4.0 will not archive it. See [PHP Functions](functions.md).
 
 ### Post types with custom capabilities
 

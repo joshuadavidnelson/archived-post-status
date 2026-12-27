@@ -22,9 +22,11 @@ under `vendor/` or `node_modules/` ships.
 - Domains under `src/`: `Status/` (registration, guard, slug value, supported types),
   `Archive/` (archive and unarchive operations, meta, capabilities, read-only policy),
   `Admin/` (list table, row and bulk actions, notices, editor guard, plugin screen),
-  `Frontend/` (access guard, title label, link), `CLI/`, `Settings/`.
-- `src/functions/` is the public `aps_*` API of thin delegates to classes;
-  the signatures are the compatibility contract. `deprecated.php` holds deprecated facades.
+  `Frontend/` (access guard, title label), `CLI/`, `Settings/`.
+- `src/functions/functions.php` holds the only two public functions, `aps_archive_post()` and
+  `aps_unarchive_post()`. `deprecated.php` holds the functions 0.3.x shipped. Everything else is
+  extended through filters and actions, so do not add global functions. Classes call each other
+  directly, never through these functions.
 - `Settings\Store` keeps settings in the `aps_settings` option. `Settings\HookAdapter` feeds
   them onto plugin filters at priority 5, so a site's default-priority filter has the final say.
 - `assets/js/` holds the shipped block-editor and plugin-screen scripts; Jest imports them
@@ -43,7 +45,8 @@ Do not revisit these without a reason that addresses the failure each one preven
    `edit_post` meta cap, because the read-only deny below would otherwise block unarchiving.
    Archiving a published or scheduled post also needs `edit_published_posts`, and restoring to
    published, scheduled, or private needs `publish_posts`; without that a contributor could
-   take posts down and publish them.
+   take posts down and publish them. `ArchiveCapability` maps the `aps_archive_post` and
+   `aps_unarchive_post` meta capabilities to these, so no role is ever granted anything.
 2. **Read-only is a server-side `map_meta_cap` deny.** `PostEditorGuard::deny_editing_archived()`
    denies `edit_post` on archived posts while read-only applies; core then drops the title link,
    Edit, and Quick Edit itself. It bails on the mode before calling `get_post()`, because the
@@ -141,8 +144,8 @@ npm run test:e2e:cli          # tests/e2e/cli/run.sh, drives real wp commands
 
 - Make the smallest change that solves the problem. Do not add layers, options, or abstractions
   a current requirement does not need.
-- Route every capability check through `aps_current_user_can_view`, `_archive`, `_unarchive`, or
-  `_edit`. Do not call `current_user_can()` for plugin capabilities directly.
+- Check archiving and unarchiving with `current_user_can( $action->capability(), $post_id )`, and
+  viewing with `ViewCapability::granted()`. Do not check the underlying primitives directly.
 - Comments and docblocks describe the code as it is now, in present tense. Explain why, not
   what. Do not narrate history, name a bug that was fixed, or refer to a release as "now".
   The changelog is the one place that describes change.

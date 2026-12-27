@@ -71,7 +71,7 @@ Filters the label that appears in archived post titles on the frontend.
 
 **Parameters:**
 
-* `string $label` - The label text for archived posts (default: result of `aps_archived_label_string()`)
+* `string $label` - The label text for archived posts (default: "Archived")
 * `int $post_id` - The post ID
 * `string $title` - The post title
 
@@ -186,7 +186,7 @@ Controls whether archived posts are public.
 
 **Parameters:**
 
-* `bool $public` - True to make public (default: `!is_admin() && aps_current_user_can_view()`)
+* `bool $public` - True to make public (default: `true` on the front end if the user can view archived content)
 
 **Returns:** `bool`
 
@@ -225,7 +225,7 @@ different path in `WP_Query` and never read this argument.
 
 **Parameters:**
 
-* `bool $exclude` - True to exclude from `'any'` queries (default: `!(is_admin() && aps_current_user_can_view())`)
+* `bool $exclude` - True to exclude from `'any'` queries (default: `false` in the admin if the user can view archived content, otherwise `true`)
 
 **Returns:** `bool`
 
@@ -273,7 +273,8 @@ Changing what is published takes more, for authors and everyone else:
 So a contributor can archive and unarchive their own drafts, but cannot take down a live
 post or put one back.
 
-A capability your filter returns in place of the default replaces all of these checks.
+A capability your filter returns in place of the default replaces all of these checks. To
+check the result in your own code, see [Permission checks](functions.md#permission-checks).
 
 #### **`aps_default_read_capability`**
 
@@ -326,8 +327,8 @@ Filters the capability required to unarchive content.
 
 #### **`aps_default_edit_capability`**
 
-Filters the capability consulted by `aps_current_user_can_edit()`. This decides
-things like whether an admin notice includes an edit link.
+Filters the capability that decides whether the notice shown after unarchiving a post
+includes an edit link.
 
 **Since:** 0.4.0
 
@@ -354,8 +355,6 @@ Filters the URL for archiving a post.
 
 **Returns:** `string`
 
-The matching function, `aps_get_archive_post_link( $post = 0, $context = 'display', $action = 'archive' )`, also takes a third argument so it can build either link. Pass `'unarchive'` to get the unarchive URL, though `aps_get_unarchive_post_link()` is clearer. Any other value falls back to `'archive'`. See [PHP Functions](functions.md).
-
 #### **`aps_get_unarchive_post_link`**
 
 Filters the URL for unarchiving a post.
@@ -367,19 +366,6 @@ Filters the URL for unarchiving a post.
 * `string $link` - The unarchive link URL
 * `int $post_id` - The post ID
 * `string $context` - The link context (default: 'display')
-
-**Returns:** `string`
-
-#### **`aps_archived_post_link`**
-
-Filters the URL used to view an archived post.
-
-**Since:** 0.4.0
-
-**Parameters:**
-
-* `string $archived_link` - The archived post URL
-* `WP_Post $post` - The post object
 
 **Returns:** `string`
 

@@ -1,7 +1,7 @@
 # PHP Functions
 
-These functions are the plugin's public API. Use them from a theme or plugin to archive
-content, build links, and check permissions.
+Two functions archive and unarchive content from a theme or plugin. To change how the
+plugin behaves, use its [filters and actions](hooks-filters-and-actions.md).
 
 {% hint style="warning" %}
 Always [check that a plugin function exists](https://www.php.net/manual/en/function.function-exists.php)
@@ -30,91 +30,53 @@ Neither function checks capabilities or post type support. They are the mechanis
 the gate, which is what keeps them usable from cron and WP-CLI where there is no
 logged-in user. Core takes the same approach with `wp_trash_post()`.
 
-Check `aps_current_user_can_archive()` and `aps_is_supported_post_type()` yourself when
-acting on a user request.
+When acting on a user request, check the user's permission first, as shown below.
 {% endhint %}
-
-#### `aps_unarchive_post_set_previous_status( string $new_status, int $post_id, string $previous_status ): string`
-
-Returns the recorded previous status, ignoring everything else. Hook it onto
-`aps_unarchive_post_status` when you want unarchiving to always restore the archive-time
-status, whatever else may be filtering it. This is how the plugin's own Undo link works.
-
-{% code overflow="wrap" %}
-```php
-add_filter( 'aps_unarchive_post_status', 'aps_unarchive_post_set_previous_status', 10, 3 );
-```
-{% endcode %}
 
 ### Permission checks
 
-Each of these takes an optional post ID and returns a boolean. Each one routes through a
-matching filter, so use these rather than calling `current_user_can()` directly.
+Two capabilities work with core's `current_user_can()` and `user_can()`. Pass the post ID.
 
-| Function | Filter | Default capability |
+{% code overflow="wrap" %}
+```php
+if ( current_user_can( 'aps_archive_post', $post_id ) ) {
+    aps_archive_post( $post_id );
+}
+```
+{% endcode %}
+
+| Capability | Filter | What the user needs by default |
 | --- | --- | --- |
-| `aps_current_user_can_view( $post_id = 0 )` | `aps_default_read_capability` | `read_private_posts`, or the post's own author |
-| `aps_current_user_can_archive( $post_id = 0 )` | `aps_default_archive_capability` | `edit_posts` for the author, `edit_others_posts` for anyone else, plus `edit_published_posts` if the post is published or scheduled |
-| `aps_current_user_can_unarchive( $post_id = 0 )` | `aps_default_unarchive_capability` | `edit_posts` for the author, `edit_others_posts` for anyone else, plus `publish_posts` if the post would be restored to published, scheduled, or private |
-| `aps_current_user_can_edit( $post_id = 0 )` | `aps_default_edit_capability` | `edit_post` |
+| `aps_archive_post` | `aps_default_archive_capability` | `edit_posts` for the author, `edit_others_posts` for anyone else, plus `edit_published_posts` if the post is published or scheduled |
+| `aps_unarchive_post` | `aps_default_unarchive_capability` | `edit_posts` for the author, `edit_others_posts` for anyone else, plus `publish_posts` if the post would be restored to published, scheduled, or private |
 
-#### `aps_is_read_only(): bool`
+Like core's `edit_post`, these resolve to capabilities that roles already hold, so there is
+nothing to grant and upgrading changes nobody's access. Without a post ID, both need
+`edit_others_posts`.
 
-Whether archived content is read-only. Defaults to `true`. Filterable with
-`aps_is_read_only`.
+To hand the permission out role by role instead, return its own name from the filter, then
+grant it to the roles you choose:
 
-The plugin's stored setting runs on that filter first (priority 5), so a callback you
-add at the default priority receives the stored value, or the plugin default when none
-is stored, and has the final say.
-
-### Links
-
-#### `aps_get_archive_post_link( int $post = 0, string $context = 'display', string $action = 'archive' ): string|false`
-
-The nonce-protected URL that archives a post. Modeled on core's
-`get_delete_post_link()`. Returns `false` if the post does not exist or its post type is
-not supported.
-
-Pass `'unarchive'` as the third argument to build the unarchive URL instead, though
-`aps_get_unarchive_post_link()` reads more clearly. Any other value falls back to
-`'archive'`.
-
-#### `aps_get_unarchive_post_link( int $post = 0, string $context = 'display' ): string|false`
-
-The nonce-protected URL that unarchives a post.
-
-#### `aps_get_archived_post_link( $post = null, array $query_args = [], string $archived_link = '' ): string|false`
-
-The URL for viewing an archived post. Modeled on core's `get_preview_post_link()`.
-
-### Post types and labels
-
-#### `aps_get_supported_post_types(): array`
-
-The post type slugs that can use the Archived status.
-
-#### `aps_is_supported_post_type( string $post_type ): bool`
-
-Whether a given post type can use the Archived status. See
-[Custom Post Type Support](custom-post-type-support.md).
-
-#### `aps_archived_label_string(): string`
-
-The "Archived" label used throughout the plugin. Filterable with
-`aps_archived_label_string`.
+{% code overflow="wrap" %}
+```php
+add_filter( 'aps_default_archive_capability', function() {
+    return 'aps_archive_post';
+} );
+```
+{% endcode %}
 
 ### Deprecated
 
-#### `aps_is_excluded_post_type( string $post_type ): bool`
+These still work and emit a standard WordPress deprecation notice as of 0.4.0. Use the
+filter instead.
 
-Deprecated in 0.4.0. Use `! aps_is_supported_post_type( $post_type )` instead. The
-function still works and now emits a standard WordPress deprecation notice.
+| Function | Filter |
+| --- | --- |
+| `aps_archived_label_string()` | `aps_archived_label_string` |
+| `aps_current_user_can_view()` | `aps_default_read_capability` |
+| `aps_is_excluded_post_type( $post_type )` | `aps_supported_post_types` |
+| `aps_is_read_only()` | `aps_is_read_only` |
+| `aps_post_status_slug()` | `aps_post_status_slug` |
 
-The two are not exact opposites. The old function only ever checked the exclusion list,
-so it reported a non-public post type as "not excluded" even though 0.4.0 will not
-archive it. See [Custom Post Type Support](custom-post-type-support.md).
-
-#### `aps_post_status_slug(): string`
-
-Deprecated in 0.4.0. Use `apply_filters( 'aps_post_status_slug', 'archive' )` instead.
-The function still works and now emits a standard WordPress deprecation notice.
+To check whether someone can view an archived post, use
+`current_user_can( 'read_post', $post_id )`.

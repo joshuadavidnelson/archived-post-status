@@ -113,8 +113,7 @@ It does refuse a post whose status is not in `aps_archivable_statuses`, so a tra
 If you are calling it in response to something a user did, check first:
 
 ```php
-if ( aps_current_user_can_archive( $post_id )
-    && aps_is_supported_post_type( get_post_type( $post_id ) ) ) {
+if ( current_user_can( 'aps_archive_post', $post_id ) ) {
     aps_archive_post( $post_id );
 }
 ```

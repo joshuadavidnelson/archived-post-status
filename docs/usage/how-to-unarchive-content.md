@@ -91,7 +91,7 @@ if ( function_exists( 'aps_unarchive_post' ) ) {
 If you are calling it in response to something a user did, check first:
 
 ```php
-if ( aps_current_user_can_unarchive( $post_id ) ) {
+if ( current_user_can( 'aps_unarchive_post', $post_id ) ) {
     aps_unarchive_post( $post_id );
 }
 ```
