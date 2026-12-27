@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-26T23:37:57+00:00\n"
+"POT-Creation-Date: 2026-12-27T00:13:17+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: archived-post-status\n"
@@ -40,19 +40,19 @@ msgid "https://joshuadnelson.com"
 msgstr ""
 
 #. translators: %1$s: user display name
-#: src/Admin/ArchiveColumn.php:220
+#: src/Admin/ArchiveColumn.php:221
 #, php-format
 msgid "Archived by %1$s"
 msgstr ""
 
 #. translators: attribution shown when a post was archived with no user context (anonymous WP-CLI, cron).
-#: src/Admin/ArchiveColumn.php:242
+#: src/Admin/ArchiveColumn.php:243
 msgctxt "archive agent"
 msgid "system"
 msgstr ""
 
 #. translators: attribution shown when the archiving user's account no longer exists.
-#: src/Admin/ArchiveColumn.php:248
+#: src/Admin/ArchiveColumn.php:249
 msgid "Unknown"
 msgstr ""
 
@@ -125,41 +125,41 @@ msgid_plural "%s posts restored from the Archive."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/PostActionHandler.php:109
+#: src/Admin/PostActionHandler.php:110
 msgid "Invalid post type."
 msgstr ""
 
 #. translators: fallback name shown when the post-lock holder's account no longer exists.
-#: src/Admin/PostActionHandler.php:116
+#: src/Admin/PostActionHandler.php:117
 msgid "Another user"
 msgstr ""
 
 #: src/Admin/PostEditor.php:57
-#: src/Admin/PostList.php:150
-#: src/Admin/PostList.php:184
+#: src/Admin/PostList.php:152
+#: src/Admin/PostList.php:183
 #: assets/js/block-editor.js:64
 msgid "Archive"
 msgstr ""
 
 #. translators: wp_die() message shown when a direct edit attempt on an archived post is blocked.
-#: src/Admin/PostEditorGuard.php:175
+#: src/Admin/PostEditorGuard.php:176
 msgid "You can't edit this item because it has been Archived. Please change the post status and try again."
 msgstr ""
 
-#: src/Admin/PostEditorGuard.php:207
+#: src/Admin/PostEditorGuard.php:208
 msgid "WordPress &rsaquo; Error"
 msgstr ""
 
-#: src/Admin/PostList.php:154
-#: src/Admin/PostList.php:209
+#: src/Admin/PostList.php:156
+#: src/Admin/PostList.php:208
 msgid "Unarchive"
 msgstr ""
 
-#: src/Admin/PostList.php:183
+#: src/Admin/PostList.php:182
 msgid "Archive this post"
 msgstr ""
 
-#: src/Admin/PostList.php:208
+#: src/Admin/PostList.php:207
 msgid "Unarchive this post"
 msgstr ""
 
@@ -192,12 +192,12 @@ msgid "You do not have permission to unarchive this item."
 msgstr ""
 
 #. translators: progress message for the WP-CLI archive command.
-#: src/CLI/Commands.php:286
+#: src/CLI/Commands.php:287
 msgid "Archiving"
 msgstr ""
 
 #. translators: progress message for the WP-CLI unarchive command.
-#: src/CLI/Commands.php:288
+#: src/CLI/Commands.php:289
 msgid "Unarchiving"
 msgstr ""
 
@@ -207,7 +207,7 @@ msgid "Archived"
 msgstr ""
 
 #. translators: %s: post count
-#: src/Status/PostStatus.php:162
+#: src/Status/PostStatus.php:164
 #, php-format
 msgid "Archived <span class=\"count\">(%s)</span>"
 msgid_plural "Archived <span class=\"count\">(%s)</span>"
