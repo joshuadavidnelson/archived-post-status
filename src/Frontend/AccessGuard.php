@@ -101,9 +101,10 @@ final class AccessGuard implements HookableInterface {
 		global $wpdb;
 
 		return $where . $wpdb->prepare(
-			" AND ( {$wpdb->posts}.post_status <> %s OR {$wpdb->posts}.post_author = %d )",
+			" AND ( {$wpdb->posts}.post_status <> %s OR {$wpdb->posts}.post_author = %d OR FIND_IN_SET( {$wpdb->posts}.post_type, %s ) )",
 			$slug,
-			get_current_user_id()
+			get_current_user_id(),
+			implode( ',', ViewCapability::granted_post_types() )
 		);
 	}
 
@@ -126,7 +127,7 @@ final class AccessGuard implements HookableInterface {
 			return $counts;
 		}
 
-		if ( ViewCapability::granted() || current_user_can( 'aps_unarchive_post' ) ) {
+		if ( ViewCapability::granted( 0, $type ) || current_user_can( 'aps_unarchive_post' ) ) {
 			return $counts;
 		}
 
