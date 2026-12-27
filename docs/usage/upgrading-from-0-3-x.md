@@ -49,6 +49,10 @@ non-public post type, add it back with the `aps_supported_post_types` filter. Se
 such a type that are already archived stay editable, and you can unarchive them from the
 posts list.
 
+**Posts with a custom status cannot be archived by default.** 0.3.x offered "Archived" in Quick
+Edit whatever the post's status was. If another plugin adds statuses you archive from, add
+them with the `aps_archivable_statuses` filter.
+
 **Unarchiving now restores comments and pings.** Archiving closes both, and unarchiving
 puts them back the way they were.
 
@@ -75,6 +79,15 @@ Use the documented filters instead. See
 `aps_current_user_can_view()`, `aps_is_excluded_post_type()`, `aps_is_read_only()`, and
 `aps_post_status_slug()` still work and emit a standard deprecation notice. Use the
 matching filter instead. See [PHP Functions](../extending-the-plugin/functions.md).
+
+**`aps_default_read_capability` is now enforced everywhere.** In 0.3.x, anyone with
+`read_private_posts` could still open an archived post when the filter required something
+stricter. Now only users with the capability you return, and the post's own author, can.
+
+**Post types registered with `map_meta_cap` set to `false` follow the plural capabilities.**
+Someone who holds only the singular ones, such as `edit_book`, could archive, unarchive and
+view others' archived posts of that type in 0.3.x. They now need `edit_others_books`, and
+`read_private_books` to view.
 
 **Five `aps_status_arg_*` filters changed their default value.** If your site depends on
 the old defaults, set them explicitly. The filters are documented with their version

@@ -280,13 +280,13 @@ check the result in your own code, see [Permission checks](functions.md#permissi
 
 Filters the capability required to view archived content: on the front end, in
 post lists, and through the REST API. Independent of this filter, a post's own
-author can always view their own archived content if they hold the post type's `edit_posts` capability.
+author can always view their own archived content.
 
 **Since:** 0.3.0. The `$post_id` parameter was added in 0.4.0. Callbacks registered with one argument still work.
 
 **Parameters:**
 
-* `string $capability` - The capability name (default: "read\_private\_posts")
+* `string $capability` - The capability name (default: "read\_private\_posts", or the post type's own version, such as "read\_private\_pages", for a user who holds that)
 * `int $post_id` - The post ID
 
 **Returns:** `string`

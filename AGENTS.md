@@ -69,8 +69,8 @@ Do not revisit these without a reason that addresses the failure each one preven
    meta, then clears it; a failed restore write preserves the meta. Archive to trash defers (core
    untrash lands on draft). Trash to a non-archive status with meta concludes. Trash to archive
    keeps meta. `UnarchiveOperation::$in_flight` (boolean, try/finally) exempts the plugin's own path.
-8. **The view fallback is additive.** The filtered read capability OR author-own with the type's
-   `edit_posts`. `Frontend\AccessGuard` applies it to single pages, post lists, and every
+8. **The view fallback is additive.** The filtered read capability OR author-own with `read`,
+   as in core. The default is `read_private_posts` or the type's own `read_private_*`. `Frontend\AccessGuard` applies it to single pages, post lists, and every
    `read_post` check, REST included. It never grants non-owners, and overriding
    `aps_default_read_capability` does not disable the author path.
 9. **Slug discipline.** Every internal comparison goes through
