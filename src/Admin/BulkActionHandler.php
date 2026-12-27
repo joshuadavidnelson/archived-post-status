@@ -129,9 +129,7 @@ final class BulkActionHandler {
 	 * @since 0.4.0
 	 */
 	private function process_archive_post( int $post_id, ArchiveAction $action, BulkActionResult $result ): void {
-		$cap = $action->capability_function();
-
-		if ( ! $cap( $post_id ) ) {
+		if ( ! current_user_can( $action->capability(), $post_id ) ) {
 			$result->record_denied();
 			return;
 		}
@@ -174,9 +172,7 @@ final class BulkActionHandler {
 	 * @since 0.4.0
 	 */
 	private function process_unarchive_post( int $post_id, ArchiveAction $action, BulkActionResult $result ): void {
-		$cap = $action->capability_function();
-
-		if ( ! $cap( $post_id ) ) {
+		if ( ! current_user_can( $action->capability(), $post_id ) ) {
 			$result->record_denied();
 			return;
 		}

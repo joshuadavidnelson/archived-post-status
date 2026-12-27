@@ -101,7 +101,7 @@ final class PostActionHandler implements HookableInterface {
 
 		check_admin_referer( $action->nonce_key( $post_id ) );
 
-		if ( ! ( $action->capability_function() )( $post_id ) ) {
+		if ( ! current_user_can( $action->capability(), $post_id ) ) {
 			wp_die( esc_html( $action->denied_message() ) );
 		}
 

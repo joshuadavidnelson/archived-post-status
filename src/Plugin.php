@@ -12,6 +12,7 @@
 namespace ArchivedPostStatus;
 
 use ArchivedPostStatus\Admin;
+use ArchivedPostStatus\Archive\ArchiveCapability;
 use ArchivedPostStatus\Archive\ArchiveMetaListener;
 use ArchivedPostStatus\CLI;
 use ArchivedPostStatus\Frontend;
@@ -70,9 +71,9 @@ final class Plugin {
 	 * The authoritative list of everything the plugin registers with WordPress.
 	 *
 	 * Everything in the `is_admin()` branch registers hooks that only fire on a
-	 * wp-admin page load. `PostEditorGuard` stays unconditional because its
-	 * `map_meta_cap` filter runs on every capability check anywhere — front
-	 * end, REST, CLI.
+	 * wp-admin page load. `PostEditorGuard` and `ArchiveCapability` stay
+	 * unconditional because their `map_meta_cap` filters run on every capability
+	 * check anywhere — front end, REST, CLI.
 	 *
 	 * @return Contracts\HookableInterface[]
 	 */
@@ -83,6 +84,7 @@ final class Plugin {
 			new Frontend\ArchiveTitle(),
 			new Frontend\AccessGuard(),
 			new Admin\PostEditorGuard(),
+			new ArchiveCapability(),
 			new Settings\HookAdapter(),
 		);
 

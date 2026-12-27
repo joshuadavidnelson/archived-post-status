@@ -94,7 +94,7 @@ final class AccessGuard implements HookableInterface {
 			return $where;
 		}
 
-		if ( $is_admin_list && aps_current_user_can_unarchive() ) {
+		if ( $is_admin_list && current_user_can( 'aps_unarchive_post' ) ) {
 			return $where;
 		}
 
@@ -126,7 +126,7 @@ final class AccessGuard implements HookableInterface {
 			return $counts;
 		}
 
-		if ( aps_current_user_can_view() || aps_current_user_can_unarchive() ) {
+		if ( aps_current_user_can_view() || current_user_can( 'aps_unarchive_post' ) ) {
 			return $counts;
 		}
 

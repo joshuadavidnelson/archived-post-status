@@ -46,8 +46,7 @@ final class PostEditor implements HookableInterface {
 			return;
 		}
 
-		$cap = ArchiveAction::Archive->capability_function();
-		if ( ! $cap( $post_id ) ) {
+		if ( ! current_user_can( ArchiveAction::Archive->capability(), $post_id ) ) {
 			return;
 		}
 
@@ -96,8 +95,7 @@ final class PostEditor implements HookableInterface {
 			plugin_dir_path( dirname( __DIR__ ) ) . '/languages/'
 		);
 
-		$cap         = ArchiveAction::Archive->capability_function();
-		$can_archive = $cap( $post_id );
+		$can_archive = current_user_can( ArchiveAction::Archive->capability(), $post_id );
 
 		// ArchivePostLink::build() does not check capability, so gate here: a
 		// user who cannot archive must not receive a working, nonce-signed

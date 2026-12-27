@@ -128,7 +128,7 @@ final class PostList implements HookableInterface {
 			return $show;
 		}
 
-		return aps_current_user_can_unarchive( $post->ID );
+		return current_user_can( ArchiveAction::Unarchive->capability(), $post->ID );
 	}
 
 	/**
@@ -170,12 +170,9 @@ final class PostList implements HookableInterface {
 	 * @return array<string, string>
 	 */
 	public function row_actions( array $actions, \WP_Post $post ): array {
-		$archive_cap   = ArchiveAction::Archive->capability_function();
-		$unarchive_cap = ArchiveAction::Unarchive->capability_function();
-
 		if ( aps_is_supported_post_type( $post->post_type )
 			&& ArchivableStatuses::includes( (string) $post->post_status )
-			&& $archive_cap( $post->ID ) ) {
+			&& current_user_can( ArchiveAction::Archive->capability(), $post->ID ) ) {
 
 			$actions[ ArchiveAction::Archive->value ] = sprintf(
 				'<a href="%s" title="%s">%s</a>',
@@ -188,7 +185,7 @@ final class PostList implements HookableInterface {
 		}
 
 		if ( PostStatusValue::resolved_slug() === $post->post_status
-			&& $unarchive_cap( $post->ID ) ) {
+			&& current_user_can( ArchiveAction::Unarchive->capability(), $post->ID ) ) {
 
 			$removed_actions = ReadOnlyPolicy::applies_to( $post )
 				? array( 'inline hide-if-no-js', 'edit' )

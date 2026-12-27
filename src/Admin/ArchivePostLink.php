@@ -13,7 +13,7 @@ use ArchivedPostStatus\Archive\ArchiveAction;
  * `build()` decides only whether a link is constructible (post exists, post
  * type is supported) — it does not check the archive/unarchive capability.
  * Any caller that exposes the built URL must gate on the matching
- * `aps_current_user_can_*` capability first.
+ * {@see ArchiveAction::capability()} first.
  *
  * @since 0.4.0
  */

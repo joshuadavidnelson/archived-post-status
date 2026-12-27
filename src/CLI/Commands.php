@@ -267,7 +267,7 @@ final class Commands implements HookableInterface {
 	 * @return string|null
 	 */
 	private function access_error( ArchiveAction $action, int $post_id ): ?string {
-		if ( is_user_logged_in() && ! ( $action->capability_function() )( $post_id ) ) {
+		if ( is_user_logged_in() && ! current_user_can( $action->capability(), $post_id ) ) {
 			return "User does not have capability to {$action->value} post {$post_id}.";
 		}
 

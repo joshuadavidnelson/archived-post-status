@@ -45,11 +45,11 @@ enum ArchiveAction: string {
 	}
 
 	/**
-	 * The capability check function name for this action.
-	 * e.g. 'aps_current_user_can_archive'
+	 * The meta capability for this action: 'aps_archive_post' or
+	 * 'aps_unarchive_post'. {@see ArchiveCapability} maps it.
 	 */
-	public function capability_function(): string {
-		return 'aps_current_user_can_' . $this->value;
+	public function capability(): string {
+		return "aps_{$this->value}_post";
 	}
 
 	/**
