@@ -73,7 +73,7 @@ class PluginHookablesParityTest extends TestCase {
 
 	/**
 	 * The hookable list under the canonical (admin + archive-meta-enabled,
-	 * no WP-CLI) composition is exactly 14 hookables today. This is a
+	 * no WP-CLI) composition is exactly 15 hookables today. This is a
 	 * parity snapshot — a delta here means something slipped into (or was
 	 * silently dropped from) the composition root.
 	 *
@@ -83,7 +83,7 @@ class PluginHookablesParityTest extends TestCase {
 		$hookables = $this->invoke_hookables_under_admin_and_archive_meta();
 
 		$this->assertCount(
-			14,
+			15,
 			$hookables,
 			'Count delta indicates a composition change slipped into Plugin::hookables().'
 		);
@@ -149,6 +149,7 @@ class PluginHookablesParityTest extends TestCase {
 			ArchivedPostStatus\Frontend\ArchiveTitle::class,
 			ArchivedPostStatus\Frontend\AccessGuard::class,
 			ArchivedPostStatus\Admin\PostEditorGuard::class,
+			ArchivedPostStatus\Archive\ArchiveCapability::class,
 			ArchivedPostStatus\Settings\HookAdapter::class,
 			ArchivedPostStatus\Archive\ArchiveMetaListener::class,
 			// PostEditor, Notices, PostList, PostActionHandler, ArchiveColumn,

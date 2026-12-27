@@ -39,7 +39,7 @@ class ArchivePostLinkTest extends TestCase {
 				return $object;
 			}
 		);
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->with( 'post' )->andReturn( true );
+		$this->supportPostTypes( 'post' );
 		\WP_Mock::userFunction( 'admin_url' )->andReturn( 'http://example.com/wp-admin/post.php?post=42&action=edit' );
 		\WP_Mock::userFunction( 'add_query_arg' )->andReturn( 'http://example.com/wp-admin/post.php?post=42&action=archive' );
 		\WP_Mock::userFunction( 'wp_nonce_url' )->andReturn( 'http://example.com/wp-admin/post.php?post=42&action=archive&_wpnonce=abc' );
@@ -92,7 +92,7 @@ class ArchivePostLinkTest extends TestCase {
 				return $object;
 			}
 		);
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->with( 'attachment' )->andReturn( false );
+		$this->supportPostTypes();
 
 		$this->assertFalse( ArchivePostLink::build( $post, ArchiveAction::Archive ) );
 	}
@@ -120,7 +120,7 @@ class ArchivePostLinkTest extends TestCase {
 				return $object;
 			}
 		);
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->with( 'post' )->andReturn( true );
+		$this->supportPostTypes( 'post' );
 		\WP_Mock::userFunction( 'admin_url' )->andReturn( 'http://example.com/wp-admin/post.php?post=42&action=edit' );
 		\WP_Mock::userFunction( 'add_query_arg' )->andReturn( 'http://example.com/wp-admin/post.php?post=42&action=unarchive' );
 		\WP_Mock::userFunction( 'wp_nonce_url' )->andReturn( 'http://example.com/wp-admin/post.php?post=42&action=unarchive&_wpnonce=def' );
@@ -164,7 +164,7 @@ class ArchivePostLinkTest extends TestCase {
 				return $object;
 			}
 		);
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->with( 'post' )->andReturn( true );
+		$this->supportPostTypes( 'post' );
 		\WP_Mock::userFunction( 'admin_url' )->andReturn( 'http://example.com/wp-admin/post.php?post=42&action=edit' );
 		\WP_Mock::userFunction( 'add_query_arg' )->andReturn( 'http://example.com/wp-admin/post.php?post=42&action=archive' );
 
@@ -191,7 +191,7 @@ class ArchivePostLinkTest extends TestCase {
 		\WP_Mock::userFunction( 'get_post_type_object' )->with( 'internal_doc' )->andReturn(
 			(object) array( '_edit_link' => 'post.php?post=%d' )
 		);
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->with( 'internal_doc' )->andReturn( false );
+		$this->supportPostTypes();
 		\WP_Mock::userFunction( 'admin_url' )->andReturnArg( 0 );
 		\WP_Mock::userFunction( 'add_query_arg' )->andReturnUsing( static fn( $key, $value, $url ) => "{$url}&{$key}={$value}" );
 		\WP_Mock::userFunction( 'wp_nonce_url' )->andReturnArg( 0 );

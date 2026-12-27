@@ -6,22 +6,7 @@
  * @package ArchivedPostStatus
  * @covers ArchivedPostStatus\Admin\PostList
  *
- * SUT-mocking of plugin-owned aps_* helpers
- * (aps_is_supported_post_type, aps_is_read_only,
- * aps_current_user_can_archive/_unarchive/_view, aps_get_archive_post_link,
- * aps_get_unarchive_post_link, _aps_get_archivable_statuses) was retired
- * from this file. Each scenario now stubs only the WP-boundary functions
- * those helpers traverse (current_user_can, get_post_types, get_query_var,
- * admin_url, add_query_arg, wp_nonce_url, esc_url, esc_attr) plus filter
- * callbacks on the documented extension points (`aps_supported_post_types`,
- * `aps_excluded_post_types`, `aps_archivable_statuses`, `aps_is_read_only`,
- * `aps_default_archive_capability`). The real procedural helpers execute
- * against those, so a regression in aps_is_supported_post_type now surfaces
- * here as a failed assertion rather than being silently bypassed.
- *
- * ->never() assertions on aps_* helpers became ->never() assertions on
- * the underlying WP boundary functions where the migration changed the
- * trust boundary — the negation contract is preserved.
+ * Only WordPress functions are stubbed, so the plugin's own code runs.
  */
 
 /**
@@ -98,7 +83,7 @@ class PostListTest extends TestCase {
 	 * for their coverage.
 	 *
 	 * Before the 0.4.0 CPT-timing fix, hooks() called
-	 * aps_get_supported_post_types() directly and built
+	 * SupportedPostTypes::all() directly and built
 	 * `bulk_actions-edit-{type}` / `handle_bulk_actions-edit-{type}` /
 	 * `{type}_row_actions` per type here — evaluated on `plugins_loaded`,
 	 * before third-party custom post types exist. That's why this test no
@@ -342,71 +327,15 @@ class PostListTest extends TestCase {
 			'post_type'   => 'post',
 		] );
 
-		// Ownership-aware default: anonymous mock user resolves to the
-		// others-primitive; grant it for the positive case.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'get_post' )->with( 5 )->andReturn( $post );
 		\WP_Mock::userFunction( 'get_post_type_object' )
 			->with( 'post' )
 			->andReturn( null );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 5 )
+			->with( 'aps_unarchive_post', 5 )
 			->andReturn( true );
 
 		$this->assertTrue( $this->post_list->show_archived_row_checkbox( false, $post ) );
-	}
-
-	/**
-	 * Ownership default: the post's own author needs only the post type's
-	 * edit_posts primitive to have the checkbox restored. This test sets
-	 * post_author = get_current_user_id() and asserts the *primitive*
-	 * current_user_can() receives, not merely that the checkbox is
-	 * restored.
-	 *
-	 * Uses a 'book' post type (edit_books / edit_others_books) so the
-	 * primitive strings differ from the generic edit_others_posts string
-	 * the test above pins.
-	 *
-	 * @covers ArchivedPostStatus\Admin\PostList::show_archived_row_checkbox
-	 */
-	public function test_show_archived_row_checkbox_consults_edit_posts_primitive_for_authors_own_post() {
-		$post = new \WP_Post( [
-			'ID'          => 5,
-			'post_status' => 'archive',
-			'post_type'   => 'book',
-			'post_author' => 7,
-		] );
-
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 7 );
-		\WP_Mock::userFunction( 'get_post' )->with( 5 )->andReturn( $post );
-
-		$type_object      = new \stdClass();
-		$type_object->cap = (object) array(
-			'edit_posts'        => 'edit_books',
-			'edit_others_posts' => 'edit_others_books',
-		);
-		\WP_Mock::userFunction( 'get_post_type_object' )
-			->with( 'book' )
-			->andReturn( $type_object );
-
-		$received_capability = null;
-		\WP_Mock::userFunction(
-			'current_user_can',
-			array(
-				'times'  => 1,
-				'return' => function ( $capability ) use ( &$received_capability ) {
-					$received_capability = $capability;
-					return true;
-				},
-			)
-		);
-
-		$this->assertTrue( $this->post_list->show_archived_row_checkbox( false, $post ) );
-		$this->assertSame(
-			'edit_books',
-			$received_capability,
-			"the post type's edit_posts primitive must be consulted for the author's own post"
-		);
 	}
 
 	/**
@@ -425,15 +354,12 @@ class PostListTest extends TestCase {
 			'post_type'   => 'post',
 		] );
 
-		// Ownership-aware default: anonymous mock user resolves to the
-		// others-primitive; deny it here.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'get_post' )->with( 5 )->andReturn( $post );
 		\WP_Mock::userFunction( 'get_post_type_object' )
 			->with( 'post' )
 			->andReturn( null );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 5 )
+			->with( 'aps_unarchive_post', 5 )
 			->andReturn( false );
 
 		$this->assertFalse( $this->post_list->show_archived_row_checkbox( false, $post ) );
@@ -448,11 +374,6 @@ class PostListTest extends TestCase {
 	 * as WordPress handed it in, no archive or unarchive entry added.
 	 * Important: even if our capability filters would say yes, the post
 	 * type gate is the primary gate.
-	 *
-	 * the negation contract previously expressed as
-	 * `aps_current_user_can_archive->never()` is now expressed as
-	 * `current_user_can->never()` plus URL-builder ->never() — those are
-	 * the actual side-effects skipped when the SUT early-returns.
 	 *
 	 * @covers ArchivedPostStatus\Admin\PostList::row_actions
 	 */
@@ -483,10 +404,10 @@ class PostListTest extends TestCase {
 	/**
 	 * Archivable status (e.g. 'publish') + can-archive capability →
 	 * row_actions() appends an `archive` entry whose href is the result
-	 * of aps_get_archive_post_link(). Edit/view/inline entries are left
+	 * of ArchivePostLink::build(). Edit/view/inline entries are left
 	 * alone — those still make sense for unarchived posts.
 	 *
-	 * aps_get_archive_post_link runs unmocked here, against
+	 * ArchivePostLink runs unmocked here, against
 	 * the same WP-boundary stubs (admin_url + add_query_arg + wp_nonce_url
 	 * + esc_url + get_post + get_post_type_object) so the produced URL
 	 * actually flows through the real link pipeline. The href contains
@@ -499,18 +420,11 @@ class PostListTest extends TestCase {
 		$this->stubSupportedPostTypesBoundary( array( 'post' ), array( 'post' ) );
 		$this->stubArchivableStatusesBoundary( array( 'publish', 'draft' ) );
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
-
-		// Cap check: real aps_current_user_can_archive resolves through
-		// the `aps_default_archive_capability` filter then current_user_can.
-		$this->grantLivePostCapabilities();
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 11 )
+			->with( 'aps_archive_post', 11 )
 			->andReturn( true );
 
-		// URL pipeline for aps_get_archive_post_link (real function).
+		// URL pipeline for ArchivePostLink::build().
 		$post = $this->createMockPost(
 			array(
 				'ID'          => 11,
@@ -518,7 +432,7 @@ class PostListTest extends TestCase {
 				'post_status' => 'publish',
 			)
 		);
-		\WP_Mock::userFunction( 'get_post' )->with( 11 )->andReturn( $post );
+		\WP_Mock::userFunction( 'get_post' )->with( $post )->andReturn( $post );
 		\WP_Mock::userFunction( 'get_post_type_object' )
 			->andReturn( (object) array( '_edit_link' => 'post.php?post=%d&action=edit' ) );
 		\WP_Mock::userFunction( 'admin_url' )
@@ -572,13 +486,6 @@ class PostListTest extends TestCase {
 	 * when the user can view archived content. Here the read capability
 	 * is granted so the view link should remain.
 	 *
-	 * the three aps_current_user_can_* helpers all resolve via
-	 * current_user_can — each receives a different capability string, so
-	 * the cap argument is the only thing that varies. The real
-	 * aps_get_unarchive_post_link delegates to aps_get_archive_post_link
-	 * with action='unarchive', so the URL pipeline below mirrors the test
-	 * above with the action arg swapped.
-	 *
 	 * @covers ArchivedPostStatus\Admin\PostList::row_actions
 	 */
 	public function test_row_actions_replaces_edit_and_inline_with_unarchive_for_archived_post_when_user_can_unarchive() {
@@ -587,19 +494,8 @@ class PostListTest extends TestCase {
 		// false because 'archive' is not in the archivable list.
 		$this->stubArchivableStatusesBoundary( array( 'publish', 'draft' ) );
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
-
-		// Cap routing: the SUT calls three different aps_current_user_can_*
-		// helpers, each of which calls current_user_can with a distinct
-		// capability string. Pin each one to its expected cap so the
-		// assertion below pins the SUT's branch order.
-		// (1) archive cap check returns false (post is 'archive', not in
-		// archivable list, so this branch is gated by the status check
-		// before the cap check — but cap is short-circuited here for safety).
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 12 )
+			->with( 'aps_unarchive_post', 12 )
 			->andReturn( true );
 
 		// View cap check (read_private_posts is the default).
@@ -607,8 +503,7 @@ class PostListTest extends TestCase {
 			->with( 'read_private_posts', 12 )
 			->andReturn( true );
 
-		// URL pipeline for aps_get_unarchive_post_link (real function,
-		// delegates to aps_get_archive_post_link with action='unarchive').
+		// URL pipeline for ArchivePostLink::build().
 		$post = $this->createMockPost(
 			array(
 				'ID'          => 12,
@@ -616,7 +511,7 @@ class PostListTest extends TestCase {
 				'post_status' => 'archive',
 			)
 		);
-		\WP_Mock::userFunction( 'get_post' )->with( 12 )->andReturn( $post );
+		\WP_Mock::userFunction( 'get_post' )->with( $post )->andReturn( $post );
 		\WP_Mock::userFunction( 'get_post_type_object' )
 			->andReturn( (object) array( '_edit_link' => 'post.php?post=%d&action=edit' ) );
 		\WP_Mock::userFunction( 'admin_url' )

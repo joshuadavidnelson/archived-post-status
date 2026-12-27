@@ -27,10 +27,7 @@
  *
  * Each scenario stubs only the WP-boundary functions the real procedural
  * helpers traverse:
- *   - aps_current_user_can_*    → current_user_can(<resolved cap>, $id)
- *                                  with the `aps_default_(un)archive_capability`
- *                                  filter callback registered to verify
- *                                  passthrough. Enforcement is per-item;
+ *   - capability checks         → current_user_can( 'aps_(un)archive_post', $id ). Enforcement is per-item;
  *                                  there is no screen-level pre-gate.
  *   - aps_archive_post          → wp_update_post + get_post (the persist
  *                                  layer the real procedural function
@@ -75,7 +72,6 @@ class BulkActionHandlerTest extends TestCase {
 	public function set_up() {
 		parent::set_up();
 		$this->handler = new BulkActionHandler();
-		$this->grantLivePostCapabilities();
 	}
 
 	/**
@@ -142,12 +138,8 @@ class BulkActionHandlerTest extends TestCase {
 	 */
 	public function test_bulk_archive_survives_non_numeric_post_ids_from_unfiltered_ids_query_arg() {
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
-
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 1 )
+			->with( 'aps_archive_post', 1 )
 			->andReturn( false );
 		\WP_Mock::userFunction( 'get_post' )->with( 1 )->andReturn(
 			$this->createMockPost( array( 'ID' => 1 ) )
@@ -156,7 +148,7 @@ class BulkActionHandlerTest extends TestCase {
 		// Only reached once the fix normalizes the array — proves the
 		// surviving numeric id after the junk entries still gets processed.
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 2 )
+			->with( 'aps_archive_post', 2 )
 			->andReturn( false );
 		\WP_Mock::userFunction( 'get_post' )->with( 2 )->andReturn(
 			$this->createMockPost( array( 'ID' => 2 ) )
@@ -196,11 +188,8 @@ class BulkActionHandlerTest extends TestCase {
 	 */
 	public function test_bulk_archive_buckets_denied_per_item_instead_of_dying() {
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 5 )
+			->with( 'aps_archive_post', 5 )
 			->andReturn( false );
 
 		$post = $this->createMockPost( array( 'ID' => 5 ) );
@@ -231,11 +220,8 @@ class BulkActionHandlerTest extends TestCase {
 	 */
 	public function test_bulk_archive_records_locked_post_when_post_is_locked_by_another_user() {
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 7 )
+			->with( 'aps_archive_post', 7 )
 			->andReturn( true );
 
 		$post = $this->createMockPost( array( 'ID' => 7 ) );
@@ -272,11 +258,8 @@ class BulkActionHandlerTest extends TestCase {
 	 */
 	public function test_bulk_archive_records_wrong_status_when_status_not_archivable() {
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 8 )
+			->with( 'aps_archive_post', 8 )
 			->andReturn( true );
 
 		$post = $this->createMockPost(
@@ -322,11 +305,8 @@ class BulkActionHandlerTest extends TestCase {
 	 */
 	public function test_bulk_archive_records_not_found_when_post_status_lookup_returns_false() {
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 9 )
+			->with( 'aps_archive_post', 9 )
 			->andReturn( true );
 
 		$post = $this->createMockPost( array( 'ID' => 9 ) );
@@ -359,20 +339,16 @@ class BulkActionHandlerTest extends TestCase {
 	/**
 	 * The bulk-undo path: when WordPress posts the bulk action via the
 	 * "Undo" admin notice, `$_GET['doaction']` is 'undo'. The handler must
-	 * register `aps_unarchive_post_set_previous_status` on the
-	 * `aps_unarchive_post_status` filter so each post is restored to its
-	 * stored previous status.
+	 * filter `aps_unarchive_post_status` so each post is restored to its stored
+	 * previous status, and take that same filter off again.
 	 *
 	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::handle
 	 */
-	public function test_bulk_unarchive_adds_undo_filter_when_doaction_is_undo() {
+	public function test_bulk_unarchive_adds_and_removes_the_undo_filter() {
 		$_GET = array( 'doaction' => 'undo' );
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 10 )
+			->with( 'aps_unarchive_post', 10 )
 			->andReturn( true );
 
 		// aps_unarchive_post needs a post in 'archive' status to do work.
@@ -387,63 +363,22 @@ class BulkActionHandlerTest extends TestCase {
 
 		\WP_Mock::userFunction( 'add_query_arg' )->andReturn( 'http://example.com/wp-admin/edit.php' );
 
-		\WP_Mock::expectFilterAdded(
-			'aps_unarchive_post_status',
-			'aps_unarchive_post_set_previous_status',
-			PHP_INT_MAX,
-			3
-		);
-
-		$this->handler->handle( 'http://example.com/wp-admin/edit.php', 'unarchive', array( 10 ) );
-
-		// WP_Mock verifies expectFilterAdded during tearDown.
-		$this->addToAssertionCount( 1 );
-	}
-
-	/**
-	 * Regression: the undo-path remove_filter() call must target the
-	 * exact same priority (`PHP_INT_MAX`) the add_filter() call registered
-	 * at — mismatched priorities mean WordPress's remove_filter() silently
-	 * no-ops and the override callback stays registered past this request.
-	 *
-	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::handle
-	 */
-	public function test_bulk_unarchive_removes_undo_filter_at_reserved_priority() {
-		$_GET = array( 'doaction' => 'undo' );
-
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
-		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 10 )
-			->andReturn( true );
-
-		$post = $this->createMockPost(
-			array(
-				'ID'          => 10,
-				'post_status' => 'archive',
-			)
-		);
-		\WP_Mock::userFunction( 'get_post' )->with( 10 )->andReturn( $post );
-		$this->stubUnarchivePersistBoundary( 10 );
-
-		\WP_Mock::userFunction( 'add_query_arg' )->andReturn( 'http://example.com/wp-admin/edit.php' );
+		// WP_Mock treats every closure as equal.
+		\WP_Mock::expectFilterAdded( 'aps_unarchive_post_status', static fn() => null, PHP_INT_MAX, 3 );
 
 		$removed = array();
-		\WP_Mock::userFunction( 'remove_filter' )
-			->once()
-			->andReturnUsing(
-				static function ( $hook, $callback, $priority = 10 ) use ( &$removed ) {
-					$removed = array( $hook, $callback, $priority );
-					return true;
-				}
-			);
+		\WP_Mock::userFunction( 'remove_filter' )->once()->andReturnUsing(
+			static function ( ...$args ) use ( &$removed ) {
+				$removed = $args;
+			}
+		);
 
 		$this->handler->handle( 'http://example.com/wp-admin/edit.php', 'unarchive', array( 10 ) );
 
-		$this->assertSame(
-			array( 'aps_unarchive_post_status', 'aps_unarchive_post_set_previous_status', PHP_INT_MAX ),
-			$removed,
-			'remove_filter must target the same reserved priority the undo override was added at'
-		);
+		list( $hook, $callback, $priority ) = $removed;
+		$this->assertSame( 'aps_unarchive_post_status', $hook );
+		$this->assertSame( PHP_INT_MAX, $priority );
+		$this->assertSame( 'publish', $callback( 'draft', 10, 'publish' ) );
 	}
 
 	/**
@@ -459,9 +394,8 @@ class BulkActionHandlerTest extends TestCase {
 	public function test_bulk_unarchive_does_not_call_remove_filter_for_regular_bulk_action() {
 		$_GET = array(); // no doaction=undo
 
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 10 )
+			->with( 'aps_unarchive_post', 10 )
 			->andReturn( true );
 
 		$post = $this->createMockPost(
@@ -487,19 +421,13 @@ class BulkActionHandlerTest extends TestCase {
 	 * registered — a plain bulk unarchive uses each post's default unarchive
 	 * status, not its stored previous status.
 	 *
-	 * Instruments the registration point (`add_filter`) to assert the undo
-	 * callback name never appears for the `aps_unarchive_post_status` hook.
-	 *
 	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::handle
 	 */
 	public function test_bulk_unarchive_does_not_add_undo_filter_for_regular_bulk_action() {
 		$_GET = array(); // no doaction=undo
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 10 )
+			->with( 'aps_unarchive_post', 10 )
 			->andReturn( true );
 
 		$post = $this->createMockPost(
@@ -513,33 +441,10 @@ class BulkActionHandlerTest extends TestCase {
 
 		\WP_Mock::userFunction( 'add_query_arg' )->andReturn( 'http://example.com/wp-admin/edit.php' );
 
-		$recorded = array();
-		\WP_Mock::userFunction( 'add_filter' )->andReturnUsing(
-			static function ( $hook, $callback, $priority = 10, $accepted_args = 1 ) use ( &$recorded ) {
-				$recorded[] = array(
-					'hook'     => $hook,
-					'callback' => is_string( $callback ) ? $callback : 'non-string',
-				);
-				return true;
-			}
-		);
+		\WP_Mock::expectFilterNotAdded( 'aps_unarchive_post_status', static fn() => null );
 
 		$result = $this->handler->handle( 'http://example.com/wp-admin/edit.php', 'unarchive', array( 10 ) );
 
-		$undo_registrations = array_filter(
-			$recorded,
-			static fn( $r ) => 'aps_unarchive_post_status' === $r['hook']
-				&& 'aps_unarchive_post_set_previous_status' === $r['callback']
-		);
-
-		$this->assertSame(
-			array(),
-			$undo_registrations,
-			'Undo callback must NOT be registered on the regular bulk-unarchive path'
-		);
-
-		// Sanity check on the SUT path: handler still completes and
-		// returns the redirect URL the production code built.
 		$this->assertSame( 'http://example.com/wp-admin/edit.php', $result );
 	}
 
@@ -553,11 +458,8 @@ class BulkActionHandlerTest extends TestCase {
 	 */
 	public function test_bulk_archive_records_archived_count_on_successful_archive() {
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 42 )->andReturn( true );
+			->with( 'aps_archive_post', 42 )->andReturn( true );
 		\WP_Mock::userFunction( 'wp_check_post_lock' )
 			->with( 42 )->andReturn( false );
 		$this->stubArchivableStatusesBoundary( array( 'publish', 'draft' ) );
@@ -593,80 +495,6 @@ class BulkActionHandlerTest extends TestCase {
 	}
 
 	/**
-	 * Ownership default: the post's own author needs only the post type's
-	 * edit_posts primitive to archive it via the bulk action. This test
-	 * sets post_author = get_current_user_id() and asserts the *primitive*
-	 * current_user_can() receives, not merely that the archive succeeds.
-	 *
-	 * Uses a 'book' post type (edit_books / edit_others_books) so the
-	 * primitive strings differ from the generic capability every other
-	 * test in this file pins.
-	 *
-	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::handle
-	 */
-	public function test_bulk_archive_consults_type_edit_posts_primitive_for_authors_own_post() {
-
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 7 );
-
-		$post = $this->createMockPost(
-			array(
-				'ID'          => 60,
-				'post_type'   => 'book',
-				'post_status' => 'draft',
-				'post_author' => 7,
-			)
-		);
-		\WP_Mock::userFunction( 'get_post' )->with( 60 )->andReturn( $post );
-
-		$type_object      = new \stdClass();
-		$type_object->cap = (object) array(
-			'edit_posts'        => 'edit_books',
-			'edit_others_posts' => 'edit_others_books',
-		);
-		\WP_Mock::userFunction( 'get_post_type_object' )->with( 'book' )->andReturn( $type_object );
-
-		$received_capability = null;
-		\WP_Mock::userFunction(
-			'current_user_can',
-			array(
-				'times'  => 1,
-				'return' => function ( $capability ) use ( &$received_capability ) {
-					$received_capability = $capability;
-					return true;
-				},
-			)
-		);
-
-		\WP_Mock::userFunction( 'wp_check_post_lock' )
-			->with( 60 )->andReturn( false );
-		$this->stubArchivableStatusesBoundary( array( 'publish', 'draft' ) );
-		\WP_Mock::userFunction( 'get_post_status' )
-			->with( 60 )->andReturn( 'draft' );
-		\WP_Mock::userFunction( 'wp_update_post' )->andReturn( 60 );
-
-		$captured = array();
-		\WP_Mock::userFunction( 'add_query_arg' )->andReturnUsing(
-			function ( $key, $value, $url ) use ( &$captured ) {
-				$captured[ $key ] = $value;
-				return $url;
-			}
-		);
-
-		$this->handler->handle(
-			'http://example.com/wp-admin/edit.php',
-			'archive',
-			array( 60 )
-		);
-
-		$this->assertSame(
-			'edit_books',
-			$received_capability,
-			"the post type's edit_posts primitive must be consulted for the author's own post"
-		);
-		$this->assertSame( 1, $captured['archived'] ?? null, 'archived counter must register the successful archive' );
-	}
-
-	/**
 	 * Unarchive bulk action — per-item capability denial buckets into
 	 * `denied` and continues the batch. The legacy mid-batch
 	 * wp_die() was removed.
@@ -676,11 +504,8 @@ class BulkActionHandlerTest extends TestCase {
 	 */
 	public function test_bulk_unarchive_buckets_denied_per_item_instead_of_dying() {
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 5 )
+			->with( 'aps_unarchive_post', 5 )
 			->andReturn( false );
 
 		$post = $this->createMockPost(
@@ -720,11 +545,8 @@ class BulkActionHandlerTest extends TestCase {
 	 */
 	public function test_bulk_unarchive_records_locked_post_when_post_is_locked_by_another_user() {
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 11 )
+			->with( 'aps_unarchive_post', 11 )
 			->andReturn( true );
 
 		$post = $this->createMockPost(
@@ -767,11 +589,8 @@ class BulkActionHandlerTest extends TestCase {
 	 */
 	public function test_bulk_unarchive_buckets_persist_failure_instead_of_dying() {
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 7 )
+			->with( 'aps_unarchive_post', 7 )
 			->andReturn( true );
 
 		$post = $this->createMockPost(
@@ -801,198 +620,6 @@ class BulkActionHandlerTest extends TestCase {
 		$this->assertSame( 1, $captured['wrong_status'] ?? null, 'wrong_status bucket should record the persist failure' );
 		$this->assertSame( 0, $captured['unarchived'] ?? null, 'unarchived counter should be 0' );
 		$this->assertIsString( $result, 'handle() must return the redirect URL, not throw' );
-	}
-
-	/**
-	 * The missing end-to-end test for the bulk-undo path: when
-	 * $_GET['doaction']='undo', the handler must register
-	 * aps_unarchive_post_set_previous_status on aps_unarchive_post_status,
-	 * and that registration must cause the *previous* status (read from
-	 * META_PREVIOUS_STATUS) to flow into wp_update_post — not the default
-	 * 'draft'.
-	 *
-	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::handle
-	 * @covers ::aps_unarchive_post_set_previous_status
-	 */
-	public function test_bulk_unarchive_undo_path_passes_previous_status_to_wp_update_post() {
-		$_GET = array( 'doaction' => 'undo' );
-
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
-		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 10 )
-			->andReturn( true );
-
-		$post = $this->createMockPost(
-			array(
-				'ID'          => 10,
-				'post_status' => 'archive',
-			)
-		);
-		\WP_Mock::userFunction( 'get_post' )->with( 10 )->andReturn( $post );
-
-		$captured = array();
-		\WP_Mock::userFunction( 'wp_update_post' )->andReturnUsing(
-			static function ( $args ) use ( &$captured ) {
-				$captured = $args;
-				return $args['ID'];
-			}
-		);
-
-		// Pass false to skip the helper's default wp_update_post stub —
-		// we declared a capturing handler above.
-		$this->stubUnarchivePersistBoundary( 10, false, 'publish' );
-
-		// Model the priority-10 default callback's effect end-to-end:
-		// when aps_unarchive_post() dispatches the filter, the production
-		// callback executes against the live args and returns arg-3.
-		\WP_Mock::onFilter( 'aps_unarchive_post_status' )
-			->with( 'publish', 10, 'publish' )
-			->reply( new InvokedFilterValue( 'aps_unarchive_post_set_previous_status' ) );
-
-		// Comment and ping filters pass their values through.
-		\WP_Mock::onFilter( 'aps_unarchive_post_comment_status' )
-			->with( 'open', 10, 'publish' )
-			->reply( 'open' );
-		\WP_Mock::onFilter( 'aps_unarchive_post_ping_status' )
-			->with( 'open', 10, 'publish' )
-			->reply( 'open' );
-
-		\WP_Mock::userFunction( 'add_query_arg' )->andReturn( 'http://example.com/wp-admin/edit.php' );
-
-		$this->handler->handle( 'http://example.com/wp-admin/edit.php', 'unarchive', array( 10 ) );
-
-		$this->assertSame(
-			'publish',
-			$captured['post_status'] ?? null,
-			'Undo path must restore META_PREVIOUS_STATUS, not the default draft.'
-		);
-		$this->assertSame( 10, $captured['ID'] ?? null );
-	}
-
-	/**
-	 * Defense-in-depth — when META_PREVIOUS_STATUS is missing
-	 * ArchiveMeta::for_post() returns null, aps_unarchive_post()
-	 * falls back to 'draft' as the new_status, and the default callback
-	 * returns 'draft' too — so wp_update_post sees 'draft'.
-	 *
-	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::handle
-	 * @covers ::aps_unarchive_post_set_previous_status
-	 */
-	public function test_bulk_unarchive_undo_path_falls_back_to_draft_when_previous_status_meta_missing() {
-		$_GET = array( 'doaction' => 'undo' );
-
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
-		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 10 )
-			->andReturn( true );
-
-		$post = $this->createMockPost(
-			array(
-				'ID'          => 10,
-				'post_status' => 'archive',
-			)
-		);
-		\WP_Mock::userFunction( 'get_post' )->with( 10 )->andReturn( $post );
-
-		$captured = array();
-		\WP_Mock::userFunction( 'wp_update_post' )->andReturnUsing(
-			static function ( $args ) use ( &$captured ) {
-				$captured = $args;
-				return $args['ID'];
-			}
-		);
-
-		// Empty META_PREVIOUS_STATUS → ArchiveMeta::for_post() returns null →
-		// aps_unarchive_post() takes the null-meta branch ($new_status='draft',
-		// $previous_status='draft' via the `?: 'draft'` fallback).
-		$this->stubUnarchivePersistBoundary( 10, false, '' );
-
-		// Default callback receives ('draft', 10, 'draft') and returns 'draft'.
-		\WP_Mock::onFilter( 'aps_unarchive_post_status' )
-			->with( 'draft', 10, 'draft' )
-			->reply( new InvokedFilterValue( 'aps_unarchive_post_set_previous_status' ) );
-
-		\WP_Mock::onFilter( 'aps_unarchive_post_comment_status' )
-			->with( 'closed', 10, 'draft' )
-			->reply( 'closed' );
-		\WP_Mock::onFilter( 'aps_unarchive_post_ping_status' )
-			->with( 'closed', 10, 'draft' )
-			->reply( 'closed' );
-
-		\WP_Mock::userFunction( 'add_query_arg' )->andReturn( 'http://example.com/wp-admin/edit.php' );
-
-		$this->handler->handle( 'http://example.com/wp-admin/edit.php', 'unarchive', array( 10 ) );
-
-		$this->assertSame(
-			'draft',
-			$captured['post_status'] ?? null,
-			'Missing previous_status meta must surface as the documented draft fallback.'
-		);
-	}
-
-	/**
-	 * Documents — does NOT change — that the callback itself performs no
-	 * input sanitization. A non-empty, well-shaped-but-not-a-real-status
-	 * string reaches wp_update_post unchanged through the bulk-undo path.
-	 *
-	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::handle
-	 * @covers ::aps_unarchive_post_set_previous_status
-	 */
-	public function test_bulk_unarchive_undo_path_passes_malformed_meta_verbatim() {
-		$_GET = array( 'doaction' => 'undo' );
-
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
-		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 10 )
-			->andReturn( true );
-
-		$post = $this->createMockPost(
-			array(
-				'ID'          => 10,
-				'post_status' => 'archive',
-			)
-		);
-		\WP_Mock::userFunction( 'get_post' )->with( 10 )->andReturn( $post );
-
-		$captured = array();
-		\WP_Mock::userFunction( 'wp_update_post' )->andReturnUsing(
-			static function ( $args ) use ( &$captured ) {
-				$captured = $args;
-				return $args['ID'];
-			}
-		);
-
-		// A truthy but non-canonical status string survives the upstream
-		// `?: 'draft'` fallback and reaches the filter callback unchanged.
-		$this->stubUnarchivePersistBoundary( 10, false, 'totally_made_up_status' );
-
-		// Default callback returns arg-3 verbatim — no sanitization.
-		\WP_Mock::onFilter( 'aps_unarchive_post_status' )
-			->with( 'totally_made_up_status', 10, 'totally_made_up_status' )
-			->reply( new InvokedFilterValue( 'aps_unarchive_post_set_previous_status' ) );
-
-		\WP_Mock::onFilter( 'aps_unarchive_post_comment_status' )
-			->with( 'open', 10, 'totally_made_up_status' )
-			->reply( 'open' );
-		\WP_Mock::onFilter( 'aps_unarchive_post_ping_status' )
-			->with( 'open', 10, 'totally_made_up_status' )
-			->reply( 'open' );
-
-		\WP_Mock::userFunction( 'add_query_arg' )->andReturn( 'http://example.com/wp-admin/edit.php' );
-
-		$this->handler->handle( 'http://example.com/wp-admin/edit.php', 'unarchive', array( 10 ) );
-
-		$this->assertSame(
-			'totally_made_up_status',
-			$captured['post_status'] ?? null,
-			'Malformed previous_status must reach wp_update_post verbatim — sanitization happens in WP-core wp_update_post(), not in this callback.'
-		);
 	}
 
 	/**
@@ -1128,16 +755,12 @@ class BulkActionHandlerTest extends TestCase {
 	 * the helper's $new_status unmodified.
 	 *
 	 * @covers ArchivedPostStatus\Admin\BulkActionHandler::handle
-	 * @covers ::aps_unarchive_post_set_previous_status
 	 */
 	public function test_plain_bulk_unarchive_does_not_invoke_default_callback() {
 		$_GET = array(); // no doaction=undo
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 10 )
+			->with( 'aps_unarchive_post', 10 )
 			->andReturn( true );
 
 		$post = $this->createMockPost(
@@ -1204,12 +827,6 @@ class BulkActionHandlerTest extends TestCase {
 	public function test_bulk_archive_continues_loop_and_aggregates_buckets_across_mixed_outcomes() {
 		$this->stubArchivableStatusesBoundary( array( 'publish' ) );
 
-		// post 100: denied — current_user_can returns false.
-		// post 200: wrong status (trash).
-		// post 300: archivable + success.
-		// The anonymous mock user (id 0) makes the ownership-aware default
-		// resolve to the others-primitive for every id.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'get_post' )->with( 100 )->andReturn(
 			$this->createMockPost( array( 'ID' => 100, 'post_status' => 'publish' ) )
 		);
@@ -1217,11 +834,11 @@ class BulkActionHandlerTest extends TestCase {
 			$this->createMockPost( array( 'ID' => 200, 'post_status' => 'trash' ) )
 		);
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 100 )->andReturn( false );
+			->with( 'aps_archive_post', 100 )->andReturn( false );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 200 )->andReturn( true );
+			->with( 'aps_archive_post', 200 )->andReturn( true );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 300 )->andReturn( true );
+			->with( 'aps_archive_post', 300 )->andReturn( true );
 
 		\WP_Mock::userFunction( 'wp_check_post_lock' )->andReturn( false );
 		\WP_Mock::userFunction( 'get_post_status' )

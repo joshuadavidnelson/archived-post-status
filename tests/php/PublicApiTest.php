@@ -9,29 +9,19 @@
  * of the internals doesn't silently break consumers.
  *
  * Scope:
- *   - aps_get_archive_post_link()    — two branches (unsupported type,
- *                                       supported type). Capability is the
- *                                       caller's concern, not the link
- *                                       builder's — see Admin\ArchivePostLink.
- *   - aps_get_unarchive_post_link()  — delegates through aps_get_archive_post_link.
- *   - aps_archived_post_link filter  — alternate link function for archived
- *                                       posts in the front-end.
+ *   - `aps_get_archive_post_link` and `aps_get_unarchive_post_link` filters.
  *   - aps_archive_post() / aps_unarchive_post() — the `aps_pre_*_post` short
- *                                       circuit filter and the
- *                                       action→listener chain (end-to-end with
- *                                       a real ArchiveMetaListener wired in).
+ *     circuit filter and the action→listener chain (end-to-end with a real
+ *     ArchiveMetaListener wired in).
  *
- * Approach:
- *   This file does NOT stub plugin-owned aps_* /
- *   _aps_* helpers; instead it stubs only the WP-boundary functions those
- *   helpers traverse on the way to apply_filters. Result: a regression in
- *   aps_is_supported_post_type or _aps_nonce_key surfaces here as a failed
- *   filter assertion rather than being bypassed.
+ * Only WordPress functions are stubbed, so the plugin's own code runs.
  *
  * @since 0.4.0
  * @package ArchivedPostStatus
  */
 
+use ArchivedPostStatus\Admin\ArchivePostLink;
+use ArchivedPostStatus\Archive\ArchiveAction;
 use ArchivedPostStatus\Archive\ArchiveMeta;
 use ArchivedPostStatus\Archive\ArchiveMetaListener;
 
@@ -49,23 +39,9 @@ class PublicApiTest extends TestCase {
 		parent::set_up();
 	}
 
-	/**
-	 * Stub the WP-boundary functions that aps_get_archive_post_link()
-	 * traverses on its way to apply_filters( 'aps_get_archive_post_link', ... ).
-	 *
-	 * Crucially does NOT stub aps_is_supported_post_type or _aps_nonce_key
-	 * — those are SUT-owned and must execute against the real production
-	 * code, with their own dependencies (get_post_types, the
-	 * aps_supported_post_types / aps_excluded_post_types filters) supplied
-	 * here as boundary stubs.
-	 *
-	 * Also does NOT stub current_user_can() — aps_get_archive_post_link()
-	 * consults no capability; ArchivePostLink::build() only decides whether
-	 * a link is constructible (post exists, post type is supported), not
-	 * whether the caller is authorized. See Admin\ArchivePostLink.
-	 */
+	/** Stub the WordPress functions that ArchivePostLink::build() calls. */
 	private function mockArchiveLinkWpBoundary(): void {
-		// aps_get_supported_post_types() depends on get_post_types + the
+		// SupportedPostTypes::all() depends on get_post_types + the
 		// aps_excluded_post_types and aps_supported_post_types filters.
 		\WP_Mock::userFunction( 'get_post_types' )
 			->andReturn( array( 'post' => 'post', 'page' => 'page' ) );
@@ -77,7 +53,7 @@ class PublicApiTest extends TestCase {
 			->reply( array( 'post', 'page' ) );
 
 		// admin_url + add_query_arg + wp_nonce_url + esc_url form the URL
-		// pipeline aps_get_archive_post_link() pushes its output through.
+		// pipeline ArchivePostLink::build() pushes its output through.
 		\WP_Mock::userFunction( 'get_post_type_object' )
 			->andReturn( (object) array( '_edit_link' => 'post.php?post=%d&action=edit' ) );
 		\WP_Mock::userFunction( 'admin_url' )
@@ -107,7 +83,7 @@ class PublicApiTest extends TestCase {
 	 * upstream (e.g. wp_nonce_url no longer called, or action sanitization
 	 * dropped) surfaces as a `with()` mismatch.
 	 *
-	 * @covers ::aps_get_archive_post_link
+	 * @covers ArchivedPostStatus\Admin\ArchivePostLink::build
 	 */
 	public function test_aps_get_archive_post_link_filter_replaces_returned_url() {
 		$post = $this->createMockPost( array( 'ID' => 123, 'post_type' => 'post' ) );
@@ -124,7 +100,7 @@ class PublicApiTest extends TestCase {
 			->with( $expected_url, 123, 'display' )
 			->reply( 'http://custom.com/archive-link' );
 
-		$result = aps_get_archive_post_link( 123 );
+		$result = ArchivePostLink::build( 123, ArchiveAction::Archive );
 
 		$this->assertSame( 'http://custom.com/archive-link', $result );
 	}
@@ -134,7 +110,7 @@ class PublicApiTest extends TestCase {
 	 * `aps_get_unarchive_post_link` — the action segment is interpolated
 	 * into the filter name in the SUT.
 	 *
-	 * @covers ::aps_get_archive_post_link
+	 * @covers ArchivedPostStatus\Admin\ArchivePostLink::build
 	 */
 	public function test_aps_get_unarchive_post_link_filter_replaces_returned_url() {
 		$post = $this->createMockPost( array( 'ID' => 123, 'post_type' => 'post' ) );
@@ -151,170 +127,9 @@ class PublicApiTest extends TestCase {
 			->with( $expected_url, 123, 'display' )
 			->reply( 'http://custom.com/unarchive-link' );
 
-		$result = aps_get_archive_post_link( 123, 'display', 'unarchive' );
+		$result = ArchivePostLink::build( 123, ArchiveAction::Unarchive );
 
 		$this->assertSame( 'http://custom.com/unarchive-link', $result );
-	}
-
-	// -----------------------------------------------------------------------
-	// aps_get_archive_post_link — branch coverage
-	// -----------------------------------------------------------------------
-
-	/**
-	 * Unsupported post type → aps_get_archive_post_link() returns false
-	 * before ever building a URL. The `attachment` type is in the default
-	 * excluded list; we let the real aps_is_supported_post_type() resolve
-	 * against the filter boundary stubs.
-	 *
-	 * @covers ::aps_get_archive_post_link
-	 */
-	public function test_aps_get_archive_post_link_returns_false_for_unsupported_post_type() {
-		$post = $this->createMockPost( array( 'ID' => 200, 'post_type' => 'attachment' ) );
-
-		\WP_Mock::userFunction( 'get_post' )
-			->with( 200 )
-			->andReturn( $post );
-
-		// Real aps_is_supported_post_type() resolves through the filter chain
-		// → returns false for 'attachment'.
-		\WP_Mock::userFunction( 'get_post_types' )
-			->andReturn( array( 'post' => 'post', 'page' => 'page', 'attachment' => 'attachment' ) );
-		// The default-exclusions list is only kept if the excluded slug
-		// actually exists — see SupportedPostTypes::all().
-		\WP_Mock::userFunction( 'post_type_exists' )
-			->andReturn( true );
-		\WP_Mock::onFilter( 'aps_excluded_post_types' )
-			->with( array( 'attachment' ) )
-			->reply( array( 'attachment' ) );
-		\WP_Mock::onFilter( 'aps_supported_post_types' )
-			->with( array( 'post', 'page' ) )
-			->reply( array( 'post', 'page' ) );
-
-		// The post type object lookup happens before the supported-type check.
-		\WP_Mock::userFunction( 'get_post_type_object' )
-			->with( 'attachment' )
-			->andReturn( (object) array( '_edit_link' => 'post.php?post=%d&action=edit' ) );
-
-		// Downstream URL plumbing must never fire on the unsupported branch.
-		\WP_Mock::userFunction( 'admin_url' )->never();
-		\WP_Mock::userFunction( 'wp_nonce_url' )->never();
-		\WP_Mock::userFunction( 'current_user_can' )->never();
-
-		$result = aps_get_archive_post_link( 200 );
-
-		$this->assertFalse( $result );
-	}
-
-	/**
-	 * Supported post type + capability granted → aps_get_archive_post_link()
-	 * returns a non-empty string URL that contains the nonce token. This
-	 * complements the filter-replacement tests above by asserting on the
-	 * pre-filter URL shape (no filter registered → the value flows
-	 * through unchanged).
-	 *
-	 * @covers ::aps_get_archive_post_link
-	 */
-	public function test_aps_get_archive_post_link_returns_url_with_nonce_when_user_can_archive() {
-		$post = $this->createMockPost( array( 'ID' => 202, 'post_type' => 'post' ) );
-
-		\WP_Mock::userFunction( 'get_post' )
-			->with( 202 )
-			->andReturn( $post );
-
-		$this->mockArchiveLinkWpBoundary();
-
-		$result = aps_get_archive_post_link( 202 );
-
-		$this->assertIsString( $result );
-		$this->assertNotEmpty( $result );
-		$this->assertStringContainsString( 'action=archive', $result );
-		$this->assertStringContainsString( '_wpnonce=abc123', $result );
-	}
-
-	// -----------------------------------------------------------------------
-	// aps_get_unarchive_post_link — delegation 
-	// -----------------------------------------------------------------------
-
-	/**
-	 * aps_get_unarchive_post_link() is a thin alias around
-	 * aps_get_archive_post_link($post, $context, 'unarchive'). This test
-	 * pins the alias by asserting the URL it returns contains the
-	 * unarchive action (not archive) and the nonce.
-	 *
-	 * Without this, the alias function (currently at 0% coverage in
-	 * src/functions.php) is unreachable from the test suite.
-	 *
-	 * @covers ::aps_get_unarchive_post_link
-	 * @covers ::aps_get_archive_post_link
-	 */
-	public function test_aps_get_unarchive_post_link_returns_url_with_unarchive_action() {
-		$post = $this->createMockPost( array( 'ID' => 203, 'post_type' => 'post' ) );
-
-		\WP_Mock::userFunction( 'get_post' )
-			->with( 203 )
-			->andReturn( $post );
-
-		$this->mockArchiveLinkWpBoundary();
-
-		$result = aps_get_unarchive_post_link( 203 );
-
-		$this->assertIsString( $result );
-		$this->assertStringContainsString( 'action=unarchive', $result );
-		$this->assertStringContainsString( '_wpnonce=abc123', $result );
-	}
-
-	// -----------------------------------------------------------------------
-	// aps_archived_post_link — preview-style link
-	// -----------------------------------------------------------------------
-
-	/**
-	 * `aps_archived_post_link` filter — the alternate link function for
-	 * front-end previews of archived posts. Mirrors the earlier
-	 * LinkFiltersTest::test_aps_archived_post_link_filter contract.
-	 *
-	 * @covers ::aps_get_archived_post_link
-	 */
-	public function test_aps_archived_post_link_filter_replaces_returned_url() {
-		$post = $this->createMockPost(
-			array(
-				'ID'          => 123,
-				'post_type'   => 'post',
-				'post_status' => 'archive',
-			)
-		);
-
-		\WP_Mock::userFunction( 'get_post' )
-			->with( 123 )
-			->andReturn( $post );
-
-		// aps_get_archived_post_link() boundary mocks. Again no aps_* stub
-		// — the real aps_is_supported_post_type runs against the
-		// get_post_types/filter stubs below.
-		\WP_Mock::userFunction( 'get_post_types' )
-			->andReturn( array( 'post' => 'post' ) );
-		\WP_Mock::onFilter( 'aps_excluded_post_types' )
-			->with( array( 'attachment' ) )
-			->reply( array( 'attachment' ) );
-		\WP_Mock::onFilter( 'aps_supported_post_types' )
-			->with( array( 'post' ) )
-			->reply( array( 'post' ) );
-
-		\WP_Mock::userFunction( 'is_post_status_viewable' )->andReturn( false );
-		\WP_Mock::userFunction( 'get_post_type_object' )
-			->andReturn( (object) array( 'public' => true ) );
-		\WP_Mock::userFunction( 'is_post_type_viewable' )->andReturn( false );
-		\WP_Mock::userFunction( 'get_permalink' )->andReturn( 'http://example.com/post/123' );
-		\WP_Mock::userFunction( 'set_url_scheme' )->andReturn( 'http://example.com/post/123' );
-		\WP_Mock::userFunction( 'add_query_arg' )->andReturn( 'http://example.com/post/123?preview=true' );
-		\WP_Mock::userFunction( 'esc_url' )->andReturnUsing( static fn( $url ) => $url );
-
-		\WP_Mock::onFilter( 'aps_archived_post_link' )
-			->with( 'http://example.com/post/123?preview=true', $post )
-			->reply( 'http://custom.com/archived-view' );
-
-		$result = aps_get_archived_post_link( 123 );
-
-		$this->assertSame( 'http://custom.com/archived-view', $result );
 	}
 
 	// -----------------------------------------------------------------------

@@ -65,124 +65,51 @@ class ArchiveActionTest extends TestCase {
 	}
 
 	/**
-	 * capability_function() returns the aps_current_user_can_* function name
-	 * used by PostActionHandler::handle_post_action() for variable-function dispatch.
-	 *
-	 * @covers ArchivedPostStatus\Archive\ArchiveAction::capability_function
+	 * @covers ArchivedPostStatus\Archive\ArchiveAction::capability
 	 */
-	public function test_capability_function_archive_returns_can_archive() {
-		$this->assertSame( 'aps_current_user_can_archive', ArchiveAction::Archive->capability_function() );
+	public function test_each_action_has_its_own_meta_capability() {
+		$this->assertSame( 'aps_archive_post', ArchiveAction::Archive->capability() );
+		$this->assertSame( 'aps_unarchive_post', ArchiveAction::Unarchive->capability() );
 	}
 
 	/**
-	 * @covers ArchivedPostStatus\Archive\ArchiveAction::capability_function
-	 */
-	public function test_capability_function_unarchive_returns_can_unarchive() {
-		$this->assertSame( 'aps_current_user_can_unarchive', ArchiveAction::Unarchive->capability_function() );
-	}
-
-	/**
-	 * perform() dispatches to aps_archive_post() for the Archive case.
-	 * This is the single seam preventing call sites from branching on
-	 * action type; verifying the dispatch is the central contract.
+	 * Each action reaches its own operation and returns the pre-filter's value
+	 * as is, including a bare `true`.
 	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveAction::perform
-	 */
-	public function test_perform_archive_dispatches_to_aps_archive_post() {
-		$post = new WP_Post();
-		$post->ID = 42;
-
-		\WP_Mock::userFunction( 'aps_archive_post' )
-			->once()
-			->with( 42, false )
-			->andReturn( $post );
-
-		\WP_Mock::userFunction( 'aps_unarchive_post' )->never();
-
-		$result = ArchiveAction::Archive->perform( 42 );
-
-		$this->assertSame( $post, $result );
-	}
-
-	/**
-	 * @covers ArchivedPostStatus\Archive\ArchiveAction::perform
-	 */
-	public function test_perform_archive_forwards_force_to_aps_archive_post() {
-		\WP_Mock::userFunction( 'aps_archive_post' )
-			->once()
-			->with( 42, true )
-			->andReturn( true );
-
-		$this->assertTrue( ArchiveAction::Archive->perform( 42, true ) );
-	}
-
-	/**
-	 * @covers ArchivedPostStatus\Archive\ArchiveAction::perform
-	 */
-	public function test_perform_unarchive_ignores_force() {
-		\WP_Mock::userFunction( 'aps_unarchive_post' )
-			->once()
-			->with( 42 )
-			->andReturn( true );
-
-		$this->assertTrue( ArchiveAction::Unarchive->perform( 42, true ) );
-	}
-
-	/**
-	 * @covers ArchivedPostStatus\Archive\ArchiveAction::perform
-	 */
-	public function test_perform_unarchive_dispatches_to_aps_unarchive_post() {
-		$post = new WP_Post();
-		$post->ID = 42;
-
-		\WP_Mock::userFunction( 'aps_unarchive_post' )
-			->once()
-			->with( 42 )
-			->andReturn( $post );
-
-		\WP_Mock::userFunction( 'aps_archive_post' )->never();
-
-		$result = ArchiveAction::Unarchive->perform( 42 );
-
-		$this->assertSame( $post, $result );
-	}
-
-	/**
-	 * Regression: `aps_archive_post()` returns `\WP_Post|bool` and,
-	 * per its own docblock, propagates the `aps_pre_archive_post` filter's
-	 * return value verbatim — including a bare `true`. `perform()`'s return
-	 * type must widen to accept that shape; a narrower `\WP_Post|false`
-	 * declaration throws a TypeError the moment a site adds
-	 * `add_filter( 'aps_pre_archive_post', '__return_true' )`.
+	 * @dataProvider provide_pre_filters
 	 *
-	 * @covers ArchivedPostStatus\Archive\ArchiveAction::perform
+	 * @param ArchiveAction $action The action to perform.
+	 * @param string        $status The post's status before it.
+	 * @param array         $args   What the pre-filter receives after the post.
 	 */
-	public function test_perform_archive_returns_true_when_aps_archive_post_short_circuits_true() {
-		\WP_Mock::userFunction( 'aps_archive_post' )
-			->once()
-			->with( 42, false )
-			->andReturn( true );
+	public function test_perform_runs_the_matching_operation( ArchiveAction $action, string $status, array $args ) {
+		$post = $this->createMockPost( array( 'ID' => 42, 'post_status' => $status ) );
+		\WP_Mock::userFunction( 'get_post' )->with( 42 )->andReturn( $post );
+		\WP_Mock::userFunction( 'get_post_meta' )->andReturn( '' );
+		\WP_Mock::userFunction( 'wp_update_post' )->never();
+		\WP_Mock::onFilter( "aps_pre_{$action->value}_post" )->with( null, $post, ...$args )->reply( true );
 
-		$result = ArchiveAction::Archive->perform( 42 );
+		$this->assertTrue( $action->perform( 42 ) );
+	}
 
-		$this->assertTrue( $result );
+	public static function provide_pre_filters(): array {
+		return array(
+			'archive'   => array( ArchiveAction::Archive, 'publish', array( 'publish' ) ),
+			'unarchive' => array( ArchiveAction::Unarchive, 'archive', array( 'draft' ) ),
+		);
 	}
 
 	/**
-	 * Regression: the Unarchive twin of the above. `aps_unarchive_post()`
-	 * short-circuits on `aps_pre_unarchive_post` the same way.
-	 *
 	 * @covers ArchivedPostStatus\Archive\ArchiveAction::perform
 	 */
-	public function test_perform_unarchive_returns_true_when_aps_unarchive_post_short_circuits_true() {
-		\WP_Mock::userFunction( 'aps_unarchive_post' )
-			->once()
-			->with( 42 )
-			->andReturn( true );
+	public function test_perform_forwards_force_to_archiving() {
+		$post = $this->createMockPost( array( 'ID' => 42, 'post_status' => 'trash' ) );
+		\WP_Mock::userFunction( 'get_post' )->with( 42 )->andReturn( $post );
+		\WP_Mock::userFunction( 'wp_update_post' )->once()->andReturn( 42 );
 
-		$result = ArchiveAction::Unarchive->perform( 42 );
-
-		$this->assertTrue( $result );
+		$this->assertFalse( ArchiveAction::Archive->perform( 42 ) );
+		$this->assertSame( $post, ArchiveAction::Archive->perform( 42, true ) );
 	}
 
 	// -----------------------------------------------------------------------

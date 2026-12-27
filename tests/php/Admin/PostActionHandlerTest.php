@@ -14,18 +14,7 @@
  * and its construction, and imports changed; no scenario, stub, or
  * assertion was altered.
  *
- * SUT-mocking of plugin-owned aps_* helpers
- * (aps_is_supported_post_type, aps_is_read_only,
- * aps_current_user_can_archive/_unarchive/_view, aps_get_archive_post_link,
- * aps_get_unarchive_post_link, _aps_get_archivable_statuses) was retired
- * from this file. Each scenario stubs only the WP-boundary functions
- * those helpers traverse (current_user_can, get_post_types, get_query_var,
- * admin_url, add_query_arg, wp_nonce_url, esc_url, esc_attr) plus filter
- * callbacks on the documented extension points (`aps_supported_post_types`,
- * `aps_excluded_post_types`, `aps_archivable_statuses`, `aps_is_read_only`,
- * `aps_default_archive_capability`). The real procedural helpers execute
- * against those, so a regression in aps_is_supported_post_type now surfaces
- * here as a failed assertion rather than being silently bypassed.
+ * Only WordPress functions are stubbed, so the plugin's own code runs.
  */
 
 /**
@@ -69,7 +58,6 @@ class PostActionHandlerTest extends TestCase {
 		parent::set_up();
 		$this->bulk_handler = new ArchivedPostStatus\Admin\BulkActionHandler();
 		$this->handler      = new ArchivedPostStatus\Admin\PostActionHandler( $this->bulk_handler );
-		$this->grantLivePostCapabilities();
 	}
 
 	/**
@@ -144,11 +132,8 @@ class PostActionHandlerTest extends TestCase {
 			->once()
 			->with( 'archive-99' );
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 99 )
+			->with( 'aps_archive_post', 99 )
 			->andReturn( false ); // denied -> wp_die(), never reaches archive
 
 		// Subsequent calls must not fire when the capability check denies.
@@ -227,11 +212,8 @@ class PostActionHandlerTest extends TestCase {
 	 */
 	public function test_post_action_archive_dies_when_aps_archive_post_returns_false() {
 		\WP_Mock::userFunction( 'check_admin_referer' )->once();
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 52 )
+			->with( 'aps_archive_post', 52 )
 			->andReturn( true );
 
 		$post              = new \WP_Post();
@@ -264,9 +246,8 @@ class PostActionHandlerTest extends TestCase {
 	 */
 	public function test_post_action_archive_dies_when_the_post_status_is_not_archivable() {
 		\WP_Mock::userFunction( 'check_admin_referer' )->once();
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 53 )
+			->with( 'aps_archive_post', 53 )
 			->andReturn( true );
 
 		$post              = new \WP_Post();
@@ -326,9 +307,8 @@ class PostActionHandlerTest extends TestCase {
 		$this->stubSupportedPostTypesBoundary( array( 'post' ), array( 'post' ) );
 
 		\WP_Mock::userFunction( 'check_admin_referer' )->once();
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 70 )
+			->with( 'aps_archive_post', 70 )
 			->andReturn( true );
 
 		\WP_Mock::userFunction( 'get_post_type_object' )
@@ -358,9 +338,8 @@ class PostActionHandlerTest extends TestCase {
 	 */
 	public function test_post_action_archive_escapes_locked_message_exactly_once_per_part() {
 		\WP_Mock::userFunction( 'check_admin_referer' )->once();
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 55 )
+			->with( 'aps_archive_post', 55 )
 			->andReturn( true );
 
 		$post              = new \WP_Post();
@@ -402,9 +381,8 @@ class PostActionHandlerTest extends TestCase {
 	 */
 	public function test_post_action_archive_escapes_failure_message() {
 		\WP_Mock::userFunction( 'check_admin_referer' )->once();
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 56 )
+			->with( 'aps_archive_post', 56 )
 			->andReturn( true );
 
 		$post              = new \WP_Post();
@@ -446,11 +424,8 @@ class PostActionHandlerTest extends TestCase {
 	 */
 	public function test_post_action_archive_dies_when_post_is_locked_by_an_existing_user() {
 		\WP_Mock::userFunction( 'check_admin_referer' )->once();
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 53 )
+			->with( 'aps_archive_post', 53 )
 			->andReturn( true );
 
 		$post              = new \WP_Post();
@@ -494,11 +469,8 @@ class PostActionHandlerTest extends TestCase {
 	 */
 	public function test_post_action_archive_dies_when_post_is_locked_by_a_deleted_user() {
 		\WP_Mock::userFunction( 'check_admin_referer' )->once();
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 54 )
+			->with( 'aps_archive_post', 54 )
 			->andReturn( true );
 
 		$post              = new \WP_Post();
@@ -567,7 +539,7 @@ class PostActionHandlerTest extends TestCase {
 	/**
 	 * Pre-nonce-validation regression (complement): the validation pipeline runs in
 	 * dependency order before the nonce check fires. Post id ≤ 0 must
-	 * be rejected before any of get_post / aps_is_supported_post_type /
+	 * be rejected before any of get_post / SupportedPostTypes::includes /
 	 * check_admin_referer runs.
 	 *
 	 * @covers ArchivedPostStatus\Admin\PostActionHandler::post_action_archive
@@ -610,11 +582,8 @@ class PostActionHandlerTest extends TestCase {
 			->once()
 			->with( 'unarchive-99' );
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 99 )
+			->with( 'aps_unarchive_post', 99 )
 			->andReturn( false );
 
 		\WP_Mock::userFunction( 'wp_update_post' )->never();
@@ -634,9 +603,8 @@ class PostActionHandlerTest extends TestCase {
 	 */
 	public function test_post_action_unarchive_dies_with_unarchive_specific_message_when_locked() {
 		\WP_Mock::userFunction( 'check_admin_referer' )->once();
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 63 )
+			->with( 'aps_unarchive_post', 63 )
 			->andReturn( true );
 
 		$post              = new \WP_Post();
@@ -678,9 +646,8 @@ class PostActionHandlerTest extends TestCase {
 	 */
 	public function test_post_action_unarchive_dies_with_unarchive_specific_message_on_failure() {
 		\WP_Mock::userFunction( 'check_admin_referer' )->once();
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 64 )
+			->with( 'aps_unarchive_post', 64 )
 			->andReturn( true );
 
 		// UnarchiveOperation::validate() type-hints its return \WP_Post|false
@@ -751,11 +718,8 @@ class PostActionHandlerTest extends TestCase {
 			->once()
 			->with( 'archive-60' );
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 60 )
+			->with( 'aps_archive_post', 60 )
 			->andReturn( true );
 
 		\WP_Mock::userFunction( 'get_post_type_object' )
@@ -852,11 +816,8 @@ class PostActionHandlerTest extends TestCase {
 			->once()
 			->with( 'unarchive-61' );
 
-		// Anonymous mock user: the ownership-aware default resolves to the
-		// others-primitive.
-		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 0 );
 		\WP_Mock::userFunction( 'current_user_can' )
-			->with( 'edit_others_posts', 61 )
+			->with( 'aps_unarchive_post', 61 )
 			->andReturn( true );
 
 		\WP_Mock::userFunction( 'get_post_type_object' )

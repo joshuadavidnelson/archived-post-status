@@ -43,10 +43,9 @@ class TestCase extends BaseTestCase {
 		\WP_Mock::tearDown();
 	}
 
-	protected function grantLivePostCapabilities(): void {
-		foreach ( array( 'edit_published_posts', 'publish_posts' ) as $capability ) {
-			\WP_Mock::userFunction( 'current_user_can' )->with( $capability )->andReturn( true );
-		}
+	protected function supportPostTypes( string ...$types ): void {
+		\WP_Mock::userFunction( 'get_post_types' )->andReturn( $types );
+		\WP_Mock::userFunction( 'post_type_exists' )->andReturn( false );
 	}
 
 	/**

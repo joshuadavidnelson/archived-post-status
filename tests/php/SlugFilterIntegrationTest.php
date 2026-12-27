@@ -271,9 +271,7 @@ class SlugFilterIntegrationTest extends TestCase {
 		\WP_Mock::userFunction( 'wp_doing_cron' )->andReturn( false );
 		\WP_Mock::userFunction( 'wp_is_post_revision' )->andReturn( false );
 
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'post' )
-			->andReturn( true );
+		$this->supportPostTypes( 'post' );
 
 		// THE assertion: the corrective write fires for a post_status of
 		// 'archived' — the filtered slug — not just the literal default

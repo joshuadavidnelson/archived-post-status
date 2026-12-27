@@ -5,13 +5,6 @@
  * @since 0.4.0
  * @package ArchivedPostStatus
  * @covers ArchivedPostStatus\Archive\UnarchiveOperation
- *
- * Mirrors the existing facade tests in
- * UnarchiveStatusFilterTest (the pure-unit `set_previous_status` contract)
- * and the bulk-unarchive integration tests. The procedural facades
- * `aps_unarchive_post()` and `aps_unarchive_post_set_previous_status()`
- * are one-line delegates to `UnarchiveOperation::perform()` and
- * `UnarchiveOperation::set_previous_status()`.
  */
 
 use ArchivedPostStatus\Archive\ArchiveMeta;
@@ -485,33 +478,4 @@ class UnarchiveOperationTest extends TestCase {
 		);
 	}
 
-	/**
-	 * Pure-unit contract for `set_previous_status()` — the WP-core-style
-	 * filter callback that the bulk-undo flow registers on
-	 * `aps_unarchive_post_status` to force the restored status back to the
-	 * pre-archive value. Mirrors `UnarchiveStatusFilterTest::test_returns_previous_status_argument_verbatim`.
-	 *
-	 * @covers ArchivedPostStatus\Archive\UnarchiveOperation::set_previous_status
-	 */
-	public function test_set_previous_status_returns_third_arg_verbatim() {
-		$this->assertSame(
-			'publish',
-			UnarchiveOperation::set_previous_status( 'draft', 99, 'publish' )
-		);
-	}
-
-	/**
-	 * Sister to the above — empty `$previous_status` flows through. The
-	 * `?: 'draft'` fallback lives in `UnarchiveOperation::perform()`, NOT
-	 * inside this filter callback. Same contract as the procedural
-	 * `aps_unarchive_post_set_previous_status()`.
-	 *
-	 * @covers ArchivedPostStatus\Archive\UnarchiveOperation::set_previous_status
-	 */
-	public function test_set_previous_status_returns_empty_string_when_previous_status_is_empty() {
-		$this->assertSame(
-			'',
-			UnarchiveOperation::set_previous_status( 'draft', 99, '' )
-		);
-	}
 }

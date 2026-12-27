@@ -49,8 +49,7 @@ class PostStatusTest extends TestCase {
 	 *                              the override threads through.
 	 */
 	private function mockRegisterStatusDependencies( string $expected_slug = 'archive' ): void {
-		\WP_Mock::userFunction( 'aps_archived_label_string' )->andReturn( 'Archived' );
-		\WP_Mock::userFunction( 'aps_get_supported_post_types' )->andReturn( [ 'post' ] );
+		$this->supportPostTypes( 'post' );
 		\WP_Mock::userFunction( '_n_noop' )->andReturn( [] );
 		\WP_Mock::userFunction( 'register_post_status' )
 			->once()
@@ -64,7 +63,7 @@ class PostStatusTest extends TestCase {
 	 */
 	public function test_register_status_registers_archive_post_status() {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( false );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( true );
 		$this->mockRegisterStatusDependencies();
 
 		$this->post_status->register_status();
@@ -82,7 +81,7 @@ class PostStatusTest extends TestCase {
 	public function test_refresh_status_registers_again_once_the_status_exists() {
 		\WP_Mock::userFunction( 'get_post_status_object' )->with( 'archive' )->andReturn( new \stdClass() );
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( false );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( false );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( false );
 		$this->mockRegisterStatusDependencies();
 
 		$this->post_status->refresh_status();
@@ -133,7 +132,7 @@ class PostStatusTest extends TestCase {
 				true, true, 'aps_status_arg_exclude_from_search', false,
 			),
 			// Frontend + can view → the filter receives true. The SUT default
-			// `! ( is_admin() && aps_current_user_can_view() )` is true off the
+			// `! ( is_admin() && ViewCapability::granted() )` is true off the
 			// admin side, matching 0.3.12's effective `! is_admin()` — continuity,
 			// not drift. Pins the filter value only; see the admin sibling row
 			// for what actually consumes this arg.
@@ -170,13 +169,13 @@ class PostStatusTest extends TestCase {
 	 * @covers ArchivedPostStatus\Status\PostStatus::register_status
 	 *
 	 * @param bool   $is_admin         Mocked return for is_admin().
-	 * @param bool   $can_view         Mocked return for aps_current_user_can_view().
+	 * @param bool   $can_view         Mocked return for ViewCapability::granted().
 	 * @param string $filter           Name of the filter being pinned.
 	 * @param mixed  $expected_default Value the SUT must pass into apply_filters().
 	 */
 	public function test_status_arg_default_per_context_matrix( bool $is_admin, bool $can_view, string $filter, $expected_default ): void {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( $is_admin );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( $can_view );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( $can_view );
 		$this->mockRegisterStatusDependencies();
 
 		\WP_Mock::expectFilter( $filter, $expected_default );
@@ -197,7 +196,7 @@ class PostStatusTest extends TestCase {
 	 */
 	public function test_status_argument_filters_can_be_modified() {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( true );
 		$this->mockRegisterStatusDependencies();
 
 		\WP_Mock::onFilter( 'aps_status_arg_public' )->with( false )->reply( true );
@@ -220,7 +219,7 @@ class PostStatusTest extends TestCase {
 	 */
 	public function test_status_argument_filters_type_casting() {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( true );
 		$this->mockRegisterStatusDependencies();
 
 		\WP_Mock::onFilter( 'aps_status_arg_public' )->with( false )->reply( 'yes' );        // truthy string → true
@@ -253,9 +252,8 @@ class PostStatusTest extends TestCase {
 	 */
 	public function test_register_status_omits_dashicons_arg_but_keeps_post_type_arg() {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( false );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_archived_label_string' )->andReturn( 'Archived' );
-		\WP_Mock::userFunction( 'aps_get_supported_post_types' )->andReturn( array( 'post' ) );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( true );
+		$this->supportPostTypes( 'post' );
 		\WP_Mock::userFunction( '_n_noop' )->andReturn( array() );
 
 		$captured_args = null;
@@ -293,7 +291,7 @@ class PostStatusTest extends TestCase {
 	 */
 	public function test_register_post_status_uses_filtered_slug_when_aps_post_status_slug_is_overridden() {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( false );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( true );
 		$this->mockRegisterStatusDependencies( 'archived' );
 
 		\WP_Mock::onFilter( 'aps_post_status_slug' )->with( 'archive' )->reply( 'archived' );
@@ -313,7 +311,7 @@ class PostStatusTest extends TestCase {
 	 */
 	public function test_register_post_status_uses_default_slug_archive_when_no_filter() {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( false );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( true );
 		$this->mockRegisterStatusDependencies( 'archive' );
 
 		$this->post_status->register_status();
@@ -337,7 +335,7 @@ class PostStatusTest extends TestCase {
 	 *
 	 * On the front end the default flips to `true`, which routes archived
 	 * post visibility through WP core's `read_private_posts` capability gate
-	 * — the same capability `aps_current_user_can_view()` consults.
+	 * — the same capability `ViewCapability::granted()` consults.
 	 *
 	 * `public` and `private` are independent `register_post_status()` flags
 	 * per WP core — they are not opposites. See
@@ -347,7 +345,7 @@ class PostStatusTest extends TestCase {
 	 */
 	public function test_aps_status_arg_private_defaults_to_false_in_admin_context() {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( true );
 		$this->mockRegisterStatusDependencies();
 
 		\WP_Mock::expectFilter( 'aps_status_arg_private', false );
@@ -365,7 +363,7 @@ class PostStatusTest extends TestCase {
 	 */
 	public function test_aps_status_arg_private_defaults_to_true_on_frontend() {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( false );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( true );
 		$this->mockRegisterStatusDependencies();
 
 		\WP_Mock::expectFilter( 'aps_status_arg_private', true );
@@ -385,7 +383,7 @@ class PostStatusTest extends TestCase {
 	 */
 	public function test_aps_status_arg_private_filter_can_be_overridden_to_false() {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( false );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( true );
 		$this->mockRegisterStatusDependencies();
 
 		\WP_Mock::onFilter( 'aps_status_arg_private' )->with( true )->reply( false );
@@ -405,7 +403,7 @@ class PostStatusTest extends TestCase {
 	 */
 	public function test_aps_status_arg_public_defaults_to_true_on_frontend_when_user_can_view() {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( false );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( true );
 		$this->mockRegisterStatusDependencies();
 
 		\WP_Mock::expectFilter( 'aps_status_arg_public', true );
@@ -425,7 +423,7 @@ class PostStatusTest extends TestCase {
 	 */
 	public function test_aps_status_arg_public_defaults_to_false_in_admin_context() {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( true );
 		$this->mockRegisterStatusDependencies();
 
 		\WP_Mock::expectFilter( 'aps_status_arg_public', false );
@@ -438,13 +436,13 @@ class PostStatusTest extends TestCase {
 	/**
 	 * `aps_status_arg_public` defaults to `false` on the front end when the
 	 * current user cannot view archived content. Pins the
-	 * `aps_current_user_can_view()` clause of the default.
+	 * `ViewCapability::granted()` clause of the default.
 	 *
 	 * @covers ArchivedPostStatus\Status\PostStatus::register_status
 	 */
 	public function test_aps_status_arg_public_defaults_to_false_on_frontend_when_user_cannot_view() {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( false );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( false );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( false );
 		$this->mockRegisterStatusDependencies();
 
 		\WP_Mock::expectFilter( 'aps_status_arg_public', false );
@@ -466,13 +464,10 @@ class PostStatusTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'post' )
-			->andReturn( true );
+		$this->supportPostTypes( 'post' );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'post_status' )
 			->andReturn( '' );
-		\WP_Mock::userFunction( 'aps_archived_label_string' )->andReturn( 'Archived' );
 
 		$result = $this->post_status->display_post_states( array(), $post );
 
@@ -492,9 +487,7 @@ class PostStatusTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'post' )
-			->andReturn( true );
+		$this->supportPostTypes( 'post' );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'post_status' )
 			->andReturn( 'archive' );
@@ -517,9 +510,7 @@ class PostStatusTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'post' )
-			->andReturn( true );
+		$this->supportPostTypes( 'post' );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'post_status' )
 			->andReturn( array( 'publish', 'archive' ) );
@@ -547,13 +538,10 @@ class PostStatusTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'post' )
-			->andReturn( true );
+		$this->supportPostTypes( 'post' );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'post_status' )
 			->andReturn( '' );
-		\WP_Mock::userFunction( 'aps_archived_label_string' )->andReturn( 'Archived' );
 
 		\WP_Mock::userFunction( 'esc_attr' )->andReturnUsing(
 			static fn( $s ) => "(({$s}))"
@@ -583,13 +571,10 @@ class PostStatusTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'post' )
-			->andReturn( true );
+		$this->supportPostTypes( 'post' );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'post_status' )
 			->andReturn( array( 'publish', 'draft' ) );
-		\WP_Mock::userFunction( 'aps_archived_label_string' )->andReturn( 'Archived' );
 
 		$result = $this->post_status->display_post_states( array(), $post );
 
@@ -599,7 +584,7 @@ class PostStatusTest extends TestCase {
 
 	/**
 	 * Coverage pin: when the post status is NOT 'archive' — even
-	 * if `aps_is_supported_post_type` is true — `display_post_states()`
+	 * if its type is supported — `display_post_states()`
 	 * short-circuits without touching `$post_states`. Pins the
 	 * `$slug !== $post->post_status` early-return clause for a non-archive
 	 * post status, which the existing tests didn't exercise (they used
@@ -613,9 +598,7 @@ class PostStatusTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'publish';
 
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'post' )
-			->andReturn( true );
+		$this->supportPostTypes( 'post' );
 		\WP_Mock::userFunction( 'get_query_var' )
 			->with( 'post_status' )
 			->andReturn( '' );
@@ -642,9 +625,7 @@ class PostStatusTest extends TestCase {
 		$post->post_type   = 'attachment';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'attachment' )
-			->andReturn( false );
+		$this->supportPostTypes();
 
 		$result = $this->post_status->display_post_states( array(), $post );
 

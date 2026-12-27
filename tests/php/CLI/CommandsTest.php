@@ -31,7 +31,7 @@ namespace {
 		 * Describe the post, or posts, that a command will act on.
 		 *
 		 * @param string $status Post status.
-		 * @param array  $state  Overrides: supported, user_can (null for no user), locked.
+		 * @param array  $state  Overrides: supported, user_can (the capability held, null for no user), locked.
 		 */
 		private function given_post( string $status, array $state = array() ): void {
 			$state += array(
@@ -42,18 +42,22 @@ namespace {
 
 			\WP_Mock::userFunction( '_prime_post_caches' );
 			\WP_Mock::userFunction( 'get_post_type' )->andReturn( 'post' );
-			\WP_Mock::userFunction( 'aps_is_supported_post_type' )->with( 'post' )->andReturn( $state['supported'] );
+			\WP_Mock::userFunction( 'get_post' )->andReturnUsing(
+				fn( $id ) => $this->createMockPost( array( 'ID' => $id, 'post_status' => $status ) )
+			);
+			\WP_Mock::userFunction( 'get_post_meta' )->andReturn( '' );
+			$this->supportPostTypes( $state['supported'] ? 'post' : 'page' );
 			\WP_Mock::userFunction( 'get_post_status' )->andReturn( $status );
 			\WP_Mock::userFunction( 'is_user_logged_in' )->andReturn( null !== $state['user_can'] );
 			\WP_Mock::userFunction( 'wp_check_post_lock' )->andReturn( $state['locked'] ? 7 : false );
 			\WP_Mock::userFunction( 'sanitize_key' )->andReturnUsing( static fn( $v ) => (string) $v );
 
-			foreach ( array( 'aps_current_user_can_archive', 'aps_current_user_can_unarchive' ) as $capability ) {
-				if ( null === $state['user_can'] ) {
-					\WP_Mock::userFunction( $capability )->never();
-				} else {
-					\WP_Mock::userFunction( $capability )->andReturn( $state['user_can'] );
-				}
+			if ( null === $state['user_can'] ) {
+				\WP_Mock::userFunction( 'current_user_can' )->never();
+			} else {
+				\WP_Mock::userFunction( 'current_user_can' )->andReturnUsing(
+					static fn( $capability, $id ) => $capability === $state['user_can'] && 42 === $id
+				);
 			}
 
 			\WP_Mock::onFilter( 'aps_archivable_statuses' )
@@ -104,7 +108,7 @@ namespace {
 
 		public function test_archives_a_post_without_a_capability_check_when_no_user_is_set() {
 			$this->given_post( 'publish' );
-			\WP_Mock::userFunction( 'aps_archive_post' )->once()->with( 42, false )->andReturn( new \WP_Post( array( 'ID' => 42 ) ) );
+			\WP_Mock::userFunction( 'wp_update_post' )->once()->andReturn( 42 );
 
 			$this->commands->archive( array( '42' ), array() );
 
@@ -112,8 +116,8 @@ namespace {
 		}
 
 		public function test_archives_a_post_for_a_user_with_the_capability() {
-			$this->given_post( 'publish', array( 'user_can' => true ) );
-			\WP_Mock::userFunction( 'aps_archive_post' )->once()->with( 42, false )->andReturn( new \WP_Post( array( 'ID' => 42 ) ) );
+			$this->given_post( 'publish', array( 'user_can' => 'aps_archive_post' ) );
+			\WP_Mock::userFunction( 'wp_update_post' )->once()->andReturn( 42 );
 
 			$this->commands->archive( array( '42' ), array() );
 
@@ -122,7 +126,7 @@ namespace {
 
 		public function test_force_archives_a_status_that_is_not_archivable() {
 			$this->given_post( 'draft' );
-			\WP_Mock::userFunction( 'aps_archive_post' )->once()->with( 42, true )->andReturn( new \WP_Post( array( 'ID' => 42 ) ) );
+			\WP_Mock::userFunction( 'wp_update_post' )->once()->andReturn( 42 );
 
 			$this->commands->archive( array( '42' ), array( 'force' => true ) );
 
@@ -131,7 +135,7 @@ namespace {
 
 		public function test_warns_when_archiving_fails() {
 			$this->given_post( 'publish' );
-			\WP_Mock::userFunction( 'aps_archive_post' )->andReturn( false );
+			\WP_Mock::userFunction( 'wp_update_post' )->andReturn( 0 );
 
 			$this->commands->archive( array( '42' ), array() );
 
@@ -145,7 +149,7 @@ namespace {
 		 */
 		public function test_refuses_to_archive( string $status, array $state, array $flags, string $message ) {
 			$this->given_post( $status, $state );
-			\WP_Mock::userFunction( 'aps_archive_post' )->never();
+			\WP_Mock::userFunction( 'wp_update_post' )->never();
 
 			$this->commands->archive( array( '42' ), $flags );
 
@@ -154,7 +158,7 @@ namespace {
 
 		public static function provide_archive_refusals(): array {
 			$denied_and_locked = array(
-				'user_can' => false,
+				'user_can' => 'aps_unarchive_post',
 				'locked'   => true,
 			);
 
@@ -179,7 +183,7 @@ namespace {
 		 */
 		public function test_unarchives_an_archived_post( array $state ) {
 			$this->given_post( 'archive', $state );
-			\WP_Mock::userFunction( 'aps_unarchive_post' )->once()->with( 42 )->andReturn( new \WP_Post( array( 'ID' => 42 ) ) );
+			\WP_Mock::userFunction( 'wp_update_post' )->once()->andReturn( 42 );
 
 			$this->commands->unarchive( array( '42' ), array() );
 
@@ -189,14 +193,14 @@ namespace {
 		public static function provide_unarchivable_posts(): array {
 			return array(
 				'no user'              => array( array() ),
-				'user with capability' => array( array( 'user_can' => true ) ),
+				'user with capability' => array( array( 'user_can' => 'aps_unarchive_post' ) ),
 				'unsupported type'     => array( array( 'supported' => false ) ),
 			);
 		}
 
 		public function test_warns_when_unarchiving_fails() {
 			$this->given_post( 'archive' );
-			\WP_Mock::userFunction( 'aps_unarchive_post' )->andReturn( false );
+			\WP_Mock::userFunction( 'wp_update_post' )->andReturn( 0 );
 
 			$this->commands->unarchive( array( '42' ), array() );
 
@@ -210,7 +214,7 @@ namespace {
 		 */
 		public function test_refuses_to_unarchive( string $status, array $state, string $message ) {
 			$this->given_post( $status, $state );
-			\WP_Mock::userFunction( 'aps_unarchive_post' )->never();
+			\WP_Mock::userFunction( 'wp_update_post' )->never();
 
 			$this->commands->unarchive( array( '42' ), array() );
 
@@ -219,7 +223,7 @@ namespace {
 
 		public static function provide_unarchive_refusals(): array {
 			$denied_and_locked = array(
-				'user_can' => false,
+				'user_can' => 'aps_archive_post',
 				'locked'   => true,
 			);
 
@@ -274,8 +278,8 @@ namespace {
 		 */
 		private function archive_batch( array $ids, array $failing = array(), array $flags = array() ): void {
 			$this->given_post( 'publish' );
-			\WP_Mock::userFunction( 'aps_archive_post' )->andReturnUsing(
-				static fn( $id ) => in_array( $id, $failing, true ) ? false : new \WP_Post( array( 'ID' => $id ) )
+			\WP_Mock::userFunction( 'wp_update_post' )->andReturnUsing(
+				static fn( $post ) => in_array( $post['ID'], $failing, true ) ? 0 : $post['ID']
 			);
 
 			$this->commands->archive( array_map( 'strval', $ids ), $flags );
@@ -334,7 +338,7 @@ namespace {
 
 		public function test_the_unarchive_progress_bar_has_its_own_label() {
 			$this->given_post( 'archive' );
-			\WP_Mock::userFunction( 'aps_unarchive_post' )->andReturn( new \WP_Post( array( 'ID' => 1 ) ) );
+			\WP_Mock::userFunction( 'wp_update_post' )->andReturn( 1 );
 
 			$this->commands->unarchive( array_map( 'strval', range( 1, 21 ) ), array() );
 
@@ -376,7 +380,7 @@ namespace {
 		public function test_term_counting_resumes_when_a_post_throws() {
 			$calls = $this->record_term_counting();
 			$this->given_post( 'publish' );
-			\WP_Mock::userFunction( 'aps_archive_post' )->andThrow( new \RuntimeException( 'simulated failure' ) );
+			\WP_Mock::userFunction( 'wp_update_post' )->andThrow( new \RuntimeException( 'simulated failure' ) );
 
 			try {
 				$this->commands->archive( array( '1' ), array( 'defer-term-counting' => true ) );

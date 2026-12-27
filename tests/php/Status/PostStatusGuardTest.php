@@ -81,7 +81,7 @@ class PostStatusGuardTest extends TestCase {
 		\WP_Mock::userFunction( 'wp_is_post_revision' )->andReturn( false );
 
 		// Behavior: nothing past the short-circuit fires.
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->never();
+		\WP_Mock::userFunction( 'get_post_types' )->never();
 		\WP_Mock::userFunction( 'wp_update_post' )->never();
 		\WP_Mock::userFunction( 'remove_action' )->never();
 
@@ -110,7 +110,7 @@ class PostStatusGuardTest extends TestCase {
 		\WP_Mock::userFunction( 'wp_doing_cron' )->andReturn( true );
 		\WP_Mock::userFunction( 'wp_is_post_revision' )->andReturn( false );
 
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->never();
+		\WP_Mock::userFunction( 'get_post_types' )->never();
 		\WP_Mock::userFunction( 'wp_update_post' )->never();
 
 		$post = new \WP_Post( [
@@ -138,7 +138,7 @@ class PostStatusGuardTest extends TestCase {
 		\WP_Mock::userFunction( 'wp_doing_cron' )->andReturn( false );
 		\WP_Mock::userFunction( 'wp_is_post_revision' )->with( 1 )->andReturn( true );
 
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->never();
+		\WP_Mock::userFunction( 'get_post_types' )->never();
 		\WP_Mock::userFunction( 'wp_update_post' )->never();
 
 		$post = new \WP_Post( [
@@ -167,7 +167,7 @@ class PostStatusGuardTest extends TestCase {
 		\WP_Mock::userFunction( 'wp_is_post_revision' )->andReturn( false );
 
 		// Non-archive status means the supported-post-type check should never run.
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->never();
+		\WP_Mock::userFunction( 'get_post_types' )->never();
 		\WP_Mock::userFunction( 'wp_update_post' )->never();
 
 		$post = new \WP_Post( [
@@ -195,9 +195,7 @@ class PostStatusGuardTest extends TestCase {
 		\WP_Mock::userFunction( 'wp_doing_cron' )->andReturn( false );
 		\WP_Mock::userFunction( 'wp_is_post_revision' )->andReturn( false );
 
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'attachment' )
-			->andReturn( false );
+		$this->supportPostTypes();
 
 		\WP_Mock::userFunction( 'wp_update_post' )->never();
 
@@ -227,9 +225,7 @@ class PostStatusGuardTest extends TestCase {
 		\WP_Mock::userFunction( 'wp_doing_cron' )->andReturn( false );
 		\WP_Mock::userFunction( 'wp_is_post_revision' )->andReturn( false );
 
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'post' )
-			->andReturn( true );
+		$this->supportPostTypes( 'post' );
 
 		\WP_Mock::userFunction( 'wp_update_post' )->never();
 		\WP_Mock::userFunction( 'remove_action' )->never();
@@ -266,9 +262,7 @@ class PostStatusGuardTest extends TestCase {
 		\WP_Mock::userFunction( 'wp_doing_cron' )->andReturn( false );
 		\WP_Mock::userFunction( 'wp_is_post_revision' )->andReturn( false );
 
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'post' )
-			->andReturn( true );
+		$this->supportPostTypes( 'post' );
 
 		// Guard must remove itself before issuing the corrective save.
 		\WP_Mock::userFunction( 'remove_action' )
@@ -320,7 +314,7 @@ class PostStatusGuardTest extends TestCase {
 		\WP_Mock::userFunction( 'wp_doing_ajax' )->never();
 		\WP_Mock::userFunction( 'wp_doing_cron' )->never();
 		\WP_Mock::userFunction( 'wp_is_post_revision' )->never();
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->never();
+		\WP_Mock::userFunction( 'get_post_types' )->never();
 		\WP_Mock::userFunction( 'wp_update_post' )->never();
 		\WP_Mock::userFunction( 'remove_action' )->never();
 

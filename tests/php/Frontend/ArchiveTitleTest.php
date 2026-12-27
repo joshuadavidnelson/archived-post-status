@@ -34,21 +34,6 @@ class ArchiveTitleTest extends TestCase {
 		parent::set_up();
 		$this->feature = new ArchivedPostStatus\Frontend\ArchiveTitle();
 
-		// Delegates to the real accessor instead of a fixed string so a
-		// test can inject an alternate label via the
-		// `aps_archived_label_string` filter and exercise
-		// ArchiveLabel::value()'s own behavior end to end -- see
-		// test_filter_title_escapes_ampersand_label_exactly_once(). Every
-		// other test in this file still observes the plain translated
-		// default ('Archived'): __() and apply_filters() both fall back to
-		// WP_Mock's identity passthrough when nothing overrides them, so
-		// this is behaviorally identical to the previous fixed stub for
-		// every test that doesn't register its own filter reply.
-		\WP_Mock::userFunction( 'aps_archived_label_string' )
-			->andReturnUsing( static function () {
-				return \ArchivedPostStatus\Status\ArchiveLabel::value();
-			} );
-
 		// Mock current post ID retrieval
 		\WP_Mock::userFunction( 'get_the_ID' )
 			->andReturn( 123 );

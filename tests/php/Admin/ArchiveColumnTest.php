@@ -66,7 +66,7 @@ class ArchiveColumnTest extends TestCase {
 	 * ArchiveColumnSortTest::test_hooks_registers_the_pre_get_posts_sort_action().
 	 *
 	 * Before the 0.4.0 CPT-timing fix, hooks() enumerated
-	 * aps_get_supported_post_types() directly and built three descriptors
+	 * SupportedPostTypes::all() directly and built three descriptors
 	 * per type here — evaluated on `plugins_loaded`, before third-party
 	 * custom post types exist. That enumeration moved to
 	 * post_type_hooks(), invoked only once `wp_loaded` fires, so this test
@@ -102,7 +102,7 @@ class ArchiveColumnTest extends TestCase {
 	 * @covers ArchivedPostStatus\Admin\ArchiveColumn::register_post_type_hooks
 	 */
 	public function test_register_post_type_hooks_registers_column_hooks_per_supported_post_type() {
-		// drive aps_get_supported_post_types() through its real
+		// drive SupportedPostTypes::all() through its real
 		// WP-boundary + filter dependencies rather than stubbing the
 		// plugin-owned function itself. A regression in the real function
 		// (e.g. forgetting to apply the supported filter) now surfaces here.

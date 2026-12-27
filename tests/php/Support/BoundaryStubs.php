@@ -1,13 +1,11 @@
 <?php
 /**
  * Shared WP-boundary stubs for tests that exercise the archive / unarchive
- * pipeline end-to-end. Centralizes three helpers previously duplicated
- * across `PostListTest`, `BulkActionHandlerTest`, and
- * `Archive\UnarchiveStatusFilterTest`:
+ * pipeline end-to-end. Three helpers:
  *
  *   - {@see stubSupportedPostTypesBoundary()}  — the `get_post_types`,
  *     `aps_excluded_post_types`, and `aps_supported_post_types` filter
- *     chain that drives `aps_get_supported_post_types()`.
+ *     chain that drives `SupportedPostTypes::all()`.
  *   - {@see stubArchivableStatusesBoundary()} — the `aps_archivable_statuses`
  *     filter that drives `_aps_get_archivable_statuses()`.
  *   - {@see stubUnarchivePersistBoundary()}   — the five ArchiveMeta
@@ -27,7 +25,7 @@ use ArchivedPostStatus\Archive\ArchiveMeta;
 trait BoundaryStubs {
 
 	/**
-	 * Stub the WP-boundary chain `aps_get_supported_post_types()` walks:
+	 * Stub the WP-boundary chain `SupportedPostTypes::all()` walks:
 	 *   - `get_post_types()` returns $public_types
 	 *   - `esc_attr` is stubbed as identity (the production function applies
 	 *     it per element)

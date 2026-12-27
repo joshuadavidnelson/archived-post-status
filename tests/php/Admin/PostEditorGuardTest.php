@@ -66,7 +66,7 @@ class PostEditorGuardTest extends TestCase {
 
 		// Once the post id is absent the guard must not reach any of these.
 		\WP_Mock::userFunction( 'get_post' )->never();
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->never();
+		\WP_Mock::userFunction( 'current_user_can' )->never();
 		\WP_Mock::userFunction( 'wp_die' )->never();
 		\WP_Mock::userFunction( 'wp_safe_redirect' )->never();
 
@@ -87,7 +87,7 @@ class PostEditorGuardTest extends TestCase {
 			->with( true )
 			->reply( false );
 
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->never();
+		\WP_Mock::userFunction( 'current_user_can' )->never();
 		\WP_Mock::userFunction( 'wp_die' )->never();
 		\WP_Mock::userFunction( 'wp_safe_redirect' )->never();
 
@@ -102,7 +102,7 @@ class PostEditorGuardTest extends TestCase {
 	public function test_enforce_read_only_skips_non_archived_post() {
 		$this->request_for_post( array( 'action' => 'edit' ), 'publish' );
 
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->never();
+		\WP_Mock::userFunction( 'current_user_can' )->never();
 		\WP_Mock::userFunction( 'wp_die' )->never();
 		\WP_Mock::userFunction( 'wp_safe_redirect' )->never();
 
@@ -118,7 +118,7 @@ class PostEditorGuardTest extends TestCase {
 	public function test_enforce_read_only_steps_aside_when_user_cannot_view_the_post( array $query ) {
 		$this->request_for_post( $query );
 
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->with( 99 )->andReturn( false );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 99 )->andReturn( false );
 		\WP_Mock::userFunction( 'wp_die' )->never();
 		\WP_Mock::userFunction( 'wp_safe_redirect' )->never();
 
@@ -147,7 +147,7 @@ class PostEditorGuardTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->with( 99 )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 99 )->andReturn( true );
 		\WP_Mock::userFunction( 'get_post' )->with( 99 )->andReturn( $post );
 		\WP_Mock::userFunction( 'sanitize_text_field' )->andReturnUsing(
 			function ( $value ) {
@@ -184,7 +184,7 @@ class PostEditorGuardTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->with( 99 )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 99 )->andReturn( true );
 		\WP_Mock::userFunction( 'get_post' )->with( 99 )->andReturn( $post );
 		\WP_Mock::userFunction( 'sanitize_text_field' )->andReturnUsing(
 			function ( $value ) {
@@ -234,7 +234,7 @@ class PostEditorGuardTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->with( 99 )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 99 )->andReturn( true );
 		\WP_Mock::userFunction( 'get_post' )->with( 99 )->andReturn( $post );
 		\WP_Mock::userFunction( 'sanitize_text_field' )->andReturnUsing(
 			function ( $value ) {
@@ -278,7 +278,7 @@ class PostEditorGuardTest extends TestCase {
 		$post->post_type   = 'post';
 		$post->post_status = 'archive';
 
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->with( 99 )->andReturn( true );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 99 )->andReturn( true );
 		\WP_Mock::userFunction( 'get_post' )->with( 99 )->andReturn( $post );
 		\WP_Mock::userFunction( 'sanitize_text_field' )->andReturnUsing(
 			function ( $value ) {

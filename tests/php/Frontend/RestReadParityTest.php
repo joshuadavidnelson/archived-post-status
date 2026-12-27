@@ -23,12 +23,12 @@
  *     (wp-includes/capabilities.php, the `read_post`/`read_page` case,
  *     ~line 369-380) requires the `read_private_posts` primitive whenever
  *     the resolved post-status object has `private = true` — the same
- *     capability `aps_current_user_can_view()` consults by default (see
+ *     capability `ViewCapability::granted()` consults by default (see
  *     `Archive\ViewCapability::granted()`). A logged-out visitor holds
  *     neither, so a single-item REST read (`GET /wp/v2/posts/<id>`) and a
  *     per-item collection read both deny exactly as `AccessGuard` does on
  *     the front end.
- *   - `status_args()` sets `public => ! is_admin() && aps_current_user_can_view()`.
+ *   - `status_args()` sets `public => ! is_admin() && ViewCapability::granted()`.
  *     When a site adopts the documented escape-hatch recipe
  *     (`aps_status_arg_public` filtered true, `aps_status_arg_private`
  *     filtered false) — the same recipe `AccessGuard::enforce_access()`
@@ -47,7 +47,7 @@
  * It pins the one thing this plugin actually controls: the args handed to
  * `register_post_status()`. If a future change to `PostStatus::status_args()`
  * ever stops setting `private => true` on a non-admin request, or decouples
- * `public` from `aps_current_user_can_view()`, this test fails — flagging
+ * `public` from `ViewCapability::granted()`, this test fails — flagging
  * that the REST parity documented on `AccessGuard` may no longer hold.
  */
 
@@ -63,16 +63,15 @@ class RestReadParityTest extends TestCase {
 	 * Register the status and capture the args actually handed to
 	 * `register_post_status()`.
 	 *
-	 * @param bool $can_view Mocked return for aps_current_user_can_view().
+	 * @param bool $can_view Mocked return for ViewCapability::granted().
 	 * @return array<string, mixed>
 	 */
 	private function capturedStatusArgs( bool $can_view ): array {
 		// A REST request is never wp-admin — is_admin() is false, exactly
 		// like a front-end request.
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( false );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( $can_view );
-		\WP_Mock::userFunction( 'aps_archived_label_string' )->andReturn( 'Archived' );
-		\WP_Mock::userFunction( 'aps_get_supported_post_types' )->andReturn( array( 'post' ) );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( $can_view );
+		$this->supportPostTypes( 'post' );
 		\WP_Mock::userFunction( '_n_noop' )->andReturn( array() );
 
 		$captured_args = null;

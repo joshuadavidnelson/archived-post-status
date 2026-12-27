@@ -326,8 +326,8 @@ class AccessGuardTest extends TestCase {
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( $context['admin'] );
 		\WP_Mock::userFunction( 'is_user_logged_in' )->andReturn( $context['logged_in'] );
 		\WP_Mock::userFunction( 'is_post_status_viewable' )->andReturn( $context['public'] );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( $context['can_view'] );
-		\WP_Mock::userFunction( 'aps_current_user_can_unarchive' )->andReturn( $context['unarchive'] );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( $context['can_view'] );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'aps_unarchive_post' )->andReturn( $context['unarchive'] );
 		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 3 );
 
 		$query = \Mockery::mock( 'WP_Query' );
@@ -388,8 +388,8 @@ class AccessGuardTest extends TestCase {
 	 */
 	public function test_count_own_archived_counts_own_posts_without_the_view_capability() {
 		\WP_Mock::userFunction( 'is_post_status_viewable' )->andReturn( false );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( false );
-		\WP_Mock::userFunction( 'aps_current_user_can_unarchive' )->andReturn( false );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( false );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'aps_unarchive_post' )->andReturn( false );
 		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 3 );
 
 		$wpdb        = \Mockery::mock();
@@ -426,8 +426,8 @@ class AccessGuardTest extends TestCase {
 	 */
 	public function test_count_own_archived_leaves_other_counts_alone( bool $can_view, bool $can_unarchive, string $perm ) {
 		\WP_Mock::userFunction( 'is_post_status_viewable' )->andReturn( false );
-		\WP_Mock::userFunction( 'aps_current_user_can_view' )->andReturn( $can_view );
-		\WP_Mock::userFunction( 'aps_current_user_can_unarchive' )->andReturn( $can_unarchive );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( $can_view );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'aps_unarchive_post' )->andReturn( $can_unarchive );
 
 		$this->assertSame( 9, $this->guard->count_own_archived( (object) array( 'archive' => 9 ), 'post', $perm )->archive );
 	}

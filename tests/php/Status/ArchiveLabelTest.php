@@ -6,7 +6,7 @@
  * @package ArchivedPostStatus
  * @covers ArchivedPostStatus\Status\ArchiveLabel
  *
- * The canonical pin for the label; `aps_archived_label_string()` delegates
+ * The canonical pin for the label; the deprecated `aps_archived_label_string()` delegates
  * here, so FunctionsTest's coverage of the facade is a smoke test.
  */
 

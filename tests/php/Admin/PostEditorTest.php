@@ -72,7 +72,7 @@ class PostEditorTest extends TestCase {
 	 * deletion">` linking to the per-post archive URL. The href value is
 	 * load-bearing: it's what classic-editor users click to send a post
 	 * to the archive. Asserting on the anchor structure pins both the
-	 * presence of the button and that aps_get_archive_post_link() routed
+	 * presence of the button and that ArchivePostLink::build() routed
 	 * through the esc_url + render pipeline.
 	 *
 	 * Replaces the prior `assertIsString($output)` smoke test :
@@ -85,13 +85,9 @@ class PostEditorTest extends TestCase {
 		\WP_Mock::userFunction( 'get_the_ID' )->andReturn( 7 );
 		\WP_Mock::userFunction( 'get_post_type' )
 			->with( 7 )->andReturn( 'post' );
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'post' )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_current_user_can_archive' )
-			->with( 7 )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_get_archive_post_link' )
-			->with( 7 )
-			->andReturn( 'http://example.com/wp-admin/post.php?post=7&action=archive&_wpnonce=abc' );
+		$this->supportPostTypes( 'post' );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'aps_archive_post', 7 )->andReturn( true );
+		$this->stubArchiveLink( 'http://example.com/wp-admin/post.php?post=7&action=archive&_wpnonce=abc' );
 		\WP_Mock::userFunction( 'esc_url' )->andReturnUsing( static fn( $url ) => (string) $url );
 		\WP_Mock::userFunction( 'esc_html__' )
 			->with( 'Archive', 'archived-post-status' )
@@ -119,7 +115,7 @@ class PostEditorTest extends TestCase {
 		$this->assertSame(
 			'http://example.com/wp-admin/post.php?post=7&action=archive&_wpnonce=abc',
 			$anchor->getAttribute( 'href' ),
-			'Button href must match the per-post archive URL from aps_get_archive_post_link()'
+			'Button href must match the per-post archive URL from ArchivePostLink::build()'
 		);
 		$this->assertSame( 'Archive', trim( $anchor->textContent ) );
 	}
@@ -136,13 +132,11 @@ class PostEditorTest extends TestCase {
 		\WP_Mock::userFunction( 'get_the_ID' )->andReturn( 7 );
 		\WP_Mock::userFunction( 'get_post_type' )
 			->with( 7 )->andReturn( 'post' );
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'post' )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_current_user_can_archive' )
-			->with( 7 )->andReturn( false );
+		$this->supportPostTypes( 'post' );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'aps_archive_post', 7 )->andReturn( false );
 
 		// These must never run on the early-return branch.
-		\WP_Mock::userFunction( 'aps_get_archive_post_link' )->never();
+		\WP_Mock::userFunction( 'wp_nonce_url' )->never();
 		\WP_Mock::userFunction( 'esc_url' )->never();
 
 		ob_start();
@@ -166,13 +160,12 @@ class PostEditorTest extends TestCase {
 		\WP_Mock::userFunction( 'get_the_ID' )->andReturn( 7 );
 		\WP_Mock::userFunction( 'get_post_type' )
 			->with( 7 )->andReturn( 'attachment' );
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'attachment' )->andReturn( false );
+		$this->supportPostTypes();
 
 		// The capability check and the render must never run once the
 		// post-type gate rejects — proves the ordering, not just the outcome.
-		\WP_Mock::userFunction( 'aps_current_user_can_archive' )->never();
-		\WP_Mock::userFunction( 'aps_get_archive_post_link' )->never();
+		\WP_Mock::userFunction( 'current_user_can' )->never();
+		\WP_Mock::userFunction( 'wp_nonce_url' )->never();
 		\WP_Mock::userFunction( 'esc_url' )->never();
 
 		ob_start();
@@ -197,12 +190,9 @@ class PostEditorTest extends TestCase {
 		\WP_Mock::userFunction( 'get_the_ID' )->andReturn( 7 );
 		\WP_Mock::userFunction( 'get_post_type' )
 			->with( 7 )->andReturn( 'post' );
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'post' )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_current_user_can_archive' )->with( 7 )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_get_archive_post_link' )
-			->with( 7 )
-			->andReturn( 'http://example.com/wp-admin/post.php?post=7&action=archive&_wpnonce=abc' );
+		$this->supportPostTypes( 'post' );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'aps_archive_post', 7 )->andReturn( true );
+		$this->stubArchiveLink( 'http://example.com/wp-admin/post.php?post=7&action=archive&_wpnonce=abc' );
 
 		$deps = null;
 		\WP_Mock::userFunction( 'wp_enqueue_script' )
@@ -233,7 +223,7 @@ class PostEditorTest extends TestCase {
 		\WP_Mock::userFunction( 'get_current_screen' )->never();
 		\WP_Mock::userFunction( 'is_plugin_active' )->never();
 		\WP_Mock::userFunction( 'get_the_ID' )->never();
-		\WP_Mock::userFunction( 'aps_current_user_can_archive' )->never();
+		\WP_Mock::userFunction( 'current_user_can' )->never();
 		\WP_Mock::userFunction( 'wp_enqueue_script' )->never();
 		\WP_Mock::userFunction( 'wp_localize_script' )->never();
 
@@ -277,8 +267,8 @@ class PostEditorTest extends TestCase {
 
 		\WP_Mock::userFunction( 'get_the_ID' )->andReturn( 7 );
 		\WP_Mock::userFunction( 'get_post_type' )->andReturn( 'post' );
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_current_user_can_archive' )->andReturn( false );
+		$this->supportPostTypes( 'post' );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'aps_archive_post', 7 )->andReturn( false );
 		\WP_Mock::userFunction( 'wp_enqueue_script' )->times( $filtered ? 0 : 1 );
 
 		$this->post_editor->enqueue_scripts( 'post.php' );
@@ -319,12 +309,11 @@ class PostEditorTest extends TestCase {
 		\WP_Mock::userFunction( 'get_the_ID' )->andReturn( 7 );
 		\WP_Mock::userFunction( 'get_post_type' )
 			->with( 7 )->andReturn( 'attachment' );
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'attachment' )->andReturn( false );
+		$this->supportPostTypes();
 
 		// The capability check and both script calls must never run once
 		// the post-type gate rejects.
-		\WP_Mock::userFunction( 'aps_current_user_can_archive' )->never();
+		\WP_Mock::userFunction( 'current_user_can' )->never();
 		\WP_Mock::userFunction( 'wp_enqueue_script' )->never();
 		\WP_Mock::userFunction( 'wp_localize_script' )->never();
 
@@ -341,7 +330,7 @@ class PostEditorTest extends TestCase {
 	 * via `wp_localize_script()`, readable by anyone who can view source,
 	 * regardless of what the block-editor JS does with `canArchive`
 	 * client-side. This is the safety net for that gate: asserts both that
-	 * `aps_get_archive_post_link()` never runs on the denied branch (mirrors
+	 * `ArchivePostLink::build()` never runs on the denied branch (mirrors
 	 * `test_post_submitbox_archive_button_emits_nothing_when_user_cannot_archive`'s
 	 * `->never()` pattern) and that the localized `archiveUrl` value itself
 	 * is `false`.
@@ -357,13 +346,12 @@ class PostEditorTest extends TestCase {
 		\WP_Mock::userFunction( 'get_the_ID' )->andReturn( 7 );
 		\WP_Mock::userFunction( 'get_post_type' )
 			->with( 7 )->andReturn( 'post' );
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )
-			->with( 'post' )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_current_user_can_archive' )->with( 7 )->andReturn( false );
+		$this->supportPostTypes( 'post' );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'aps_archive_post', 7 )->andReturn( false );
 
 		// Must never run on the denied branch — a call here would mean a
 		// working URL was built regardless of the gate.
-		\WP_Mock::userFunction( 'aps_get_archive_post_link' )->never();
+		\WP_Mock::userFunction( 'wp_nonce_url' )->never();
 
 		\WP_Mock::userFunction( 'wp_enqueue_script' )->once();
 
@@ -392,10 +380,10 @@ class PostEditorTest extends TestCase {
 	public function test_post_submitbox_archive_button_emits_nothing_for_unarchivable_status( string $status ) {
 		\WP_Mock::userFunction( 'get_the_ID' )->andReturn( 7 );
 		\WP_Mock::userFunction( 'get_post_type' )->with( 7 )->andReturn( 'post' );
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->with( 'post' )->andReturn( true );
+		$this->supportPostTypes( 'post' );
 		\WP_Mock::userFunction( 'get_post_status' )->with( 7 )->andReturn( $status );
-		\WP_Mock::userFunction( 'aps_current_user_can_archive' )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_get_archive_post_link' )->never();
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'aps_archive_post', 7 )->andReturn( true );
+		\WP_Mock::userFunction( 'wp_nonce_url' )->never();
 
 		ob_start();
 		$this->post_editor->post_submitbox_archive_button();
@@ -417,9 +405,9 @@ class PostEditorTest extends TestCase {
 		\WP_Mock::userFunction( 'get_current_screen' )->andReturn( null );
 		\WP_Mock::onFilter( 'aps_is_classic_editor' )->with( false )->reply( false );
 		\WP_Mock::userFunction( 'get_the_ID' )->andReturn( 7 );
-		\WP_Mock::userFunction( 'aps_is_supported_post_type' )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_current_user_can_archive' )->andReturn( true );
-		\WP_Mock::userFunction( 'aps_get_archive_post_link' )->andReturn( '#' );
+		$this->supportPostTypes( 'post' );
+		\WP_Mock::userFunction( 'current_user_can' )->with( 'aps_archive_post', 7 )->andReturn( true );
+		$this->stubArchiveLink( '#' );
 		\WP_Mock::onFilter( 'aps_archivable_statuses' )
 			->with( array( 'publish', 'future', 'draft', 'pending', 'private' ) )
 			->reply( array( '', 'publish' ) );
@@ -435,5 +423,16 @@ class PostEditorTest extends TestCase {
 
 		// A list, so it reaches the script as an array and not an object.
 		$this->assertSame( array( 'publish' ), $localized['archivableStatuses'] );
+	}
+
+	/**
+	 * Let the real ArchivePostLink build a link that ends up as this URL.
+	 */
+	private function stubArchiveLink( string $url ): void {
+		\WP_Mock::userFunction( 'get_post' )->andReturn( $this->createMockPost( array( 'ID' => 7 ) ) );
+		\WP_Mock::userFunction( 'use_block_editor_for_post' )->andReturn( true );
+		\WP_Mock::userFunction( 'get_post_type_object' )->andReturn( (object) array( '_edit_link' => 'post.php?post=%d' ) );
+		\WP_Mock::userFunction( 'wp_nonce_url' )->andReturn( $url );
+		\WP_Mock::userFunction( 'esc_url' )->andReturnArg( 0 );
 	}
 }
