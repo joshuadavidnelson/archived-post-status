@@ -511,7 +511,7 @@ class PostListTest extends TestCase {
 				'post_status' => 'archive',
 			)
 		);
-		\WP_Mock::userFunction( 'get_post' )->with( $post )->andReturn( $post );
+		\WP_Mock::userFunction( 'get_post' )->andReturn( $post );
 		\WP_Mock::userFunction( 'get_post_type_object' )
 			->andReturn( (object) array( '_edit_link' => 'post.php?post=%d&action=edit' ) );
 		\WP_Mock::userFunction( 'admin_url' )

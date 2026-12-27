@@ -127,6 +127,7 @@ class AccessGuardTest extends TestCase {
 		$post              = new WP_Post();
 		$post->ID          = 7;
 		$post->post_status = 'archive';
+		$post->post_type   = 'post';
 		$post->post_author = 9;
 
 		\WP_Mock::userFunction( 'is_singular' )->andReturn( true );
@@ -207,7 +208,7 @@ class AccessGuardTest extends TestCase {
 		$this->stubStatusObject( false );
 
 		// Real view chain: read capability denied, ownership fallback
-		// engages — the visitor authored the post and can edit_posts.
+		// engages — the visitor authored the post and holds `read`.
 		\WP_Mock::userFunction( 'get_post' )->with( 7 )->andReturn( $post );
 		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 3 );
 		\WP_Mock::userFunction( 'get_post_type_object' )
@@ -215,9 +216,10 @@ class AccessGuardTest extends TestCase {
 			->andReturn( null );
 		\WP_Mock::userFunction( 'current_user_can' )->andReturnUsing(
 			static function ( $capability ) {
-				return 'edit_posts' === $capability;
+				return 'read' === $capability;
 			}
 		);
+		\WP_Mock::userFunction( 'user_can' )->with( 3, 'read' )->andReturn( true );
 
 		\WP_Mock::userFunction( 'status_header' )->never();
 		\WP_Mock::userFunction( 'nocache_headers' )->never();
@@ -281,6 +283,7 @@ class AccessGuardTest extends TestCase {
 		$post              = new WP_Post();
 		$post->ID          = 7;
 		$post->post_status = 'archive';
+		$post->post_type   = 'post';
 		$post->post_author = 9;
 
 		\WP_Mock::userFunction( 'is_singular' )->andReturn( true );
@@ -321,6 +324,7 @@ class AccessGuardTest extends TestCase {
 			'public'    => false,
 			'can_view'  => false,
 			'unarchive' => false,
+			'types'     => array(),
 		);
 
 		\WP_Mock::userFunction( 'is_admin' )->andReturn( $context['admin'] );
@@ -329,6 +333,15 @@ class AccessGuardTest extends TestCase {
 		\WP_Mock::userFunction( 'current_user_can' )->with( 'read_private_posts', 0 )->andReturn( $context['can_view'] );
 		\WP_Mock::userFunction( 'current_user_can' )->with( 'aps_unarchive_post' )->andReturn( $context['unarchive'] );
 		\WP_Mock::userFunction( 'get_current_user_id' )->andReturn( 3 );
+
+		// Each type has its own `read_private_{type}s`.
+		$holds = static fn( $cap ) => in_array( $cap, array_map( static fn( $type ) => "read_private_{$type}s", $context['types'] ), true );
+		\WP_Mock::userFunction( 'get_post_types' )->andReturn( array( 'post', 'page', 'book' ) );
+		\WP_Mock::userFunction( 'get_post_type_object' )->andReturnUsing(
+			static fn( $type ) => $type ? (object) array( 'cap' => (object) array( 'read_private_posts' => "read_private_{$type}s" ) ) : null
+		);
+		\WP_Mock::userFunction( 'user_can' )->andReturnUsing( static fn( $user, $cap ) => $holds( $cap ) );
+		\WP_Mock::userFunction( 'current_user_can' )->with( \Mockery::pattern( '/^read_private_(page|book)s$/' ), 0 )->andReturnUsing( $holds );
 
 		$query = \Mockery::mock( 'WP_Query' );
 		$query->shouldReceive( 'is_main_query' )->andReturn( $context['main'] );
@@ -375,10 +388,23 @@ class AccessGuardTest extends TestCase {
 	 */
 	public function test_limit_lists_to_own( array $context, bool $limited ) {
 		$expected = $limited
-			? "WHERE 1=1 AND ( wp_posts.post_status <> 'archive' OR wp_posts.post_author = 3 )"
+			? "WHERE 1=1 AND ( wp_posts.post_status <> 'archive' OR wp_posts.post_author = 3 OR FIND_IN_SET( wp_posts.post_type, '' ) )"
 			: 'WHERE 1=1';
 
 		$this->assertSame( $expected, $this->listWhere( $context ) );
+	}
+
+	/**
+	 * A type's own `read_private_*` shows all of that type's archived posts.
+	 *
+	 * @covers ArchivedPostStatus\Frontend\AccessGuard::limit_lists_to_own
+	 * @covers ArchivedPostStatus\Archive\ViewCapability::granted_post_types
+	 */
+	public function test_limit_lists_to_own_exempts_types_the_user_can_view() {
+		$this->assertSame(
+			"WHERE 1=1 AND ( wp_posts.post_status <> 'archive' OR wp_posts.post_author = 3 OR FIND_IN_SET( wp_posts.post_type, 'page' ) )",
+			$this->listWhere( array( 'types' => array( 'page' ) ) )
+		);
 	}
 
 	/**
@@ -444,7 +470,7 @@ class AccessGuardTest extends TestCase {
 
 		\WP_Mock::userFunction( 'get_post' )->with( 7 )->andReturn( $post );
 		\WP_Mock::userFunction( 'is_post_status_viewable' )->andReturn( $public );
-		\WP_Mock::userFunction( 'user_can' )->with( 9, 'edit_posts' )->andReturn( true );
+		\WP_Mock::userFunction( 'user_can' )->with( 9, 'read' )->andReturn( true );
 		\WP_Mock::userFunction( 'map_meta_cap' )->andReturnUsing( static fn( $cap ) => array( $cap ) );
 	}
 
@@ -465,17 +491,17 @@ class AccessGuardTest extends TestCase {
 	}
 
 	/**
-	 * The post's own author needs only the type's `edit_posts`.
+	 * The post's own author needs only `read`, as in core.
 	 *
 	 * @covers ArchivedPostStatus\Frontend\AccessGuard::require_view_capability
 	 * @covers ArchivedPostStatus\Archive\ViewCapability::required_for
 	 */
-	public function test_read_post_on_an_own_archived_post_requires_edit_posts() {
+	public function test_read_post_on_an_own_archived_post_requires_read() {
 		$this->stubArchivedPost();
 		\WP_Mock::onFilter( 'aps_default_read_capability' )->with( 'read_private_posts', 7 )->reply( 'manage_options' );
 
 		$this->assertSame(
-			array( 'read', 'edit_posts' ),
+			array( 'read', 'read' ),
 			$this->guard->require_view_capability( array( 'read' ), 'read_post', 9, array( 7 ) )
 		);
 	}
