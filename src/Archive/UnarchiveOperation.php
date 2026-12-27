@@ -253,24 +253,4 @@ final class UnarchiveOperation {
 			)
 		);
 	}
-
-	/**
-	 * Filter callback that restores the previous status during unarchiving.
-	 *
-	 * Modeled on core's `wp_untrash_post_set_previous_status()`. Plugins may add
-	 * this to `aps_unarchive_post_status` to force the restored status back to
-	 * whatever was captured at archive time.
-	 *
-	 * @since 0.4.0
-	 *
-	 * @param string $new_status      The new status (unused, required for filter signature).
-	 * @param int    $post_id         Post ID (unused, required for filter signature).
-	 * @param string $previous_status The previous status to restore.
-	 * @return string
-	 *
-	 * @SuppressWarnings("PHPMD.UnusedFormalParameter") -- locked 3-arg filter signature.
-	 */
-	public static function set_previous_status( string $new_status, int $post_id, string $previous_status ): string {
-		return $previous_status;
-	}
 }

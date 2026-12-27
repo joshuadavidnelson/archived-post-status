@@ -7,6 +7,7 @@ use ArchivedPostStatus\Archive\ArchiveAction;
 use ArchivedPostStatus\Contracts\HookableInterface;
 use ArchivedPostStatus\Hooks\HookDescriptor;
 use ArchivedPostStatus\Status\PostStatusValue;
+use ArchivedPostStatus\Status\SupportedPostTypes;
 use WP_CLI;
 use WP_CLI\Utils;
 
@@ -217,7 +218,7 @@ final class Commands implements HookableInterface {
 	private function archive_error( int $post_id, bool $force ): ?string {
 		$status = (string) get_post_status( $post_id );
 
-		if ( ! aps_is_supported_post_type( get_post_type( $post_id ) ) ) {
+		if ( ! SupportedPostTypes::includes( (string) get_post_type( $post_id ) ) ) {
 			return "Post {$post_id} is not a supported post type.";
 		}
 
@@ -244,7 +245,7 @@ final class Commands implements HookableInterface {
 	private function unarchive_error( int $post_id ): ?string {
 		$is_archived = PostStatusValue::resolved_slug() === get_post_status( $post_id );
 
-		if ( ! $is_archived && ! aps_is_supported_post_type( get_post_type( $post_id ) ) ) {
+		if ( ! $is_archived && ! SupportedPostTypes::includes( (string) get_post_type( $post_id ) ) ) {
 			return "Post {$post_id} is not a supported post type.";
 		}
 

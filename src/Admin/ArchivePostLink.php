@@ -6,6 +6,7 @@ namespace ArchivedPostStatus\Admin;
 if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 
 use ArchivedPostStatus\Archive\ArchiveAction;
+use ArchivedPostStatus\Status\SupportedPostTypes;
 
 /**
  * Builds nonce-wrapped admin URLs that archive or unarchive a post.
@@ -41,7 +42,7 @@ final class ArchivePostLink {
 
 		$post_type_object = get_post_type_object( $post->post_type );
 		if ( ! $post_type_object
-			|| ( ArchiveAction::Archive === $action && ! aps_is_supported_post_type( $post->post_type ) ) ) {
+			|| ( ArchiveAction::Archive === $action && ! SupportedPostTypes::includes( $post->post_type ) ) ) {
 				return false;
 		}
 

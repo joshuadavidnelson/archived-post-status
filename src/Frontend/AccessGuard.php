@@ -62,7 +62,7 @@ final class AccessGuard implements HookableInterface {
 			return;
 		}
 
-		if ( ! aps_current_user_can_view( $post->ID ) ) {
+		if ( ! ViewCapability::granted( $post->ID ) ) {
 			global $wp_query;
 			$wp_query->set_404();
 			status_header( 404 );
@@ -90,7 +90,7 @@ final class AccessGuard implements HookableInterface {
 		}
 
 		$slug = PostStatusValue::resolved_slug();
-		if ( ! is_user_logged_in() || is_post_status_viewable( $slug ) || aps_current_user_can_view() ) {
+		if ( ! is_user_logged_in() || is_post_status_viewable( $slug ) || ViewCapability::granted() ) {
 			return $where;
 		}
 
@@ -126,7 +126,7 @@ final class AccessGuard implements HookableInterface {
 			return $counts;
 		}
 
-		if ( aps_current_user_can_view() || current_user_can( 'aps_unarchive_post' ) ) {
+		if ( ViewCapability::granted() || current_user_can( 'aps_unarchive_post' ) ) {
 			return $counts;
 		}
 

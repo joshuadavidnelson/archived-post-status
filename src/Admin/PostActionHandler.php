@@ -8,6 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 use ArchivedPostStatus\Archive\ArchiveAction;
 use ArchivedPostStatus\Contracts\HookableInterface;
 use ArchivedPostStatus\Hooks\HookDescriptor;
+use ArchivedPostStatus\Status\SupportedPostTypes;
 
 /**
  * Handles the single-post archive/unarchive admin actions
@@ -95,7 +96,7 @@ final class PostActionHandler implements HookableInterface {
 		}
 
 		// Any archived post can be unarchived, whatever its type.
-		if ( ArchiveAction::Archive === $action && ! aps_is_supported_post_type( $post->post_type ) ) {
+		if ( ArchiveAction::Archive === $action && ! SupportedPostTypes::includes( $post->post_type ) ) {
 			return;
 		}
 

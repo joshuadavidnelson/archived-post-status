@@ -25,7 +25,7 @@ final class SupportedPostTypes {
 	 * Get the post types that can use the Archived post status.
 	 *
 	 * Memoized per request: this runs several times per list-table row via
-	 * `aps_is_supported_post_type()`, and get_post_types() plus two
+	 * {@see includes()}, and get_post_types() plus two
 	 * apply_filters() passes each time added up. The memo starts at
 	 * `wp_loaded`, so types that a theme registers on `init` are included.
 	 * Later changes need {@see reset()}.

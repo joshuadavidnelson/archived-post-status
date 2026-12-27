@@ -93,9 +93,7 @@ final class BulkActionHandler {
 	 * Handle unarchive bulk action.
 	 *
 	 * The undo override registers at `PHP_INT_MAX` — the priority reserved for
-	 * the plugin's own overrides on `aps_unarchive_post_status` — so a site
-	 * that registered the same callback at the default priority for its own
-	 * reasons is never touched by the paired `remove_filter()`.
+	 * the plugin's own overrides on `aps_unarchive_post_status`.
 	 *
 	 * @since 0.4.0
 	 * @param array<int, int> $post_ids Array of post IDs.
@@ -103,10 +101,11 @@ final class BulkActionHandler {
 	 * @return string
 	 */
 	private function bulk_unarchive( array $post_ids, string $sendback ): string {
+		$restore = static fn( ...$args ) => $args[2]; // The status before archiving.
 		$is_undo = isset( $_GET['doaction'] ) && 'undo' === $_GET['doaction']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 		if ( $is_undo ) {
-			add_filter( 'aps_unarchive_post_status', 'aps_unarchive_post_set_previous_status', PHP_INT_MAX, 3 );
+			add_filter( 'aps_unarchive_post_status', $restore, PHP_INT_MAX, 3 );
 		}
 
 		$action = ArchiveAction::Unarchive;
@@ -117,7 +116,7 @@ final class BulkActionHandler {
 		}
 
 		if ( $is_undo ) {
-			remove_filter( 'aps_unarchive_post_status', 'aps_unarchive_post_set_previous_status', PHP_INT_MAX );
+			remove_filter( 'aps_unarchive_post_status', $restore, PHP_INT_MAX );
 		}
 
 		return $result->apply_to_url( $sendback, $action );

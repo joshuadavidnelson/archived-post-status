@@ -103,7 +103,7 @@ enum ArchiveAction: string {
 	}
 
 	/**
-	 * Perform this action on a post by calling the appropriate public API function.
+	 * Perform this action on a post.
 	 *
 	 * Returns `\WP_Post|bool` rather than `\WP_Post|false` because the
 	 * `aps_pre_archive_post` / `aps_pre_unarchive_post` filters pass any
@@ -118,8 +118,8 @@ enum ArchiveAction: string {
 	 */
 	public function perform( int $post_id, bool $force = false ): \WP_Post|bool {
 		return match ( $this ) {
-			self::Archive   => aps_archive_post( $post_id, $force ),
-			self::Unarchive => aps_unarchive_post( $post_id ),
+			self::Archive   => ArchiveOperation::perform( $post_id, $force ),
+			self::Unarchive => UnarchiveOperation::perform( $post_id ),
 		};
 	}
 

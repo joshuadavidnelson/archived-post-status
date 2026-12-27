@@ -331,7 +331,18 @@ final class Notices implements HookableInterface {
 
 		if ( 1 === count( $ids ) ) {
 			$post_id = absint( $ids[0] );
-			if ( aps_current_user_can_edit( $post_id ) ) {
+
+			/**
+			 * Default capability to grant ability to edit a post.
+			 *
+			 * @since 0.4.0
+			 * @param string $capability The user capability to edit content.
+			 * @param int    $post_id    Optional. The post ID to check against.
+			 * @return string
+			 */
+			$capability = (string) apply_filters( 'aps_default_edit_capability', 'edit_post', $post_id );
+
+			if ( current_user_can( $capability, $post_id ) ) {
 				$post_type_object = get_post_type_object( get_post_type( $post_id ) );
 				if ( $post_type_object ) {
 					$edit_link = sprintf(

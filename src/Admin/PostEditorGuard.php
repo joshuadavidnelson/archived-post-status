@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 
 use ArchivedPostStatus\Archive\PostTypeCapabilityPrimitive;
 use ArchivedPostStatus\Archive\ReadOnlyPolicy;
+use ArchivedPostStatus\Archive\ViewCapability;
 use ArchivedPostStatus\Contracts\HookableInterface;
 use ArchivedPostStatus\Hooks\HookDescriptor;
 
@@ -187,7 +188,7 @@ final class PostEditorGuard implements HookableInterface {
 		}
 
 		// The plugin's message would disclose the post's status.
-		if ( ! aps_current_user_can_view( $post->ID ) ) {
+		if ( ! ViewCapability::granted( $post->ID ) ) {
 			return;
 		}
 

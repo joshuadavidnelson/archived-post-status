@@ -6,6 +6,7 @@ namespace ArchivedPostStatus\Archive;
 if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 
 use ArchivedPostStatus\Status\PostStatusValue;
+use ArchivedPostStatus\Status\SupportedPostTypes;
 
 /**
  * Resolves whether archived content is treated as read-only.
@@ -45,6 +46,6 @@ final class ReadOnlyPolicy {
 	public static function applies_to( \WP_Post $post ): bool {
 		return self::enabled()
 			&& PostStatusValue::resolved_slug() === $post->post_status
-			&& aps_is_supported_post_type( $post->post_type );
+			&& SupportedPostTypes::includes( $post->post_type );
 	}
 }

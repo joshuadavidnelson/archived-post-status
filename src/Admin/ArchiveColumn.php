@@ -11,6 +11,7 @@ use ArchivedPostStatus\Hooks\HookDescriptor;
 use ArchivedPostStatus\Hooks\HookLoader;
 use ArchivedPostStatus\Status\ArchiveLabel;
 use ArchivedPostStatus\Status\PostStatusValue;
+use ArchivedPostStatus\Status\SupportedPostTypes;
 
 /**
  * Adds an "Archived" column to the post list table.
@@ -61,7 +62,7 @@ final class ArchiveColumn implements HookableInterface {
 	private function post_type_hooks(): array {
 		$descriptors = array();
 
-		foreach ( aps_get_supported_post_types() as $post_type ) {
+		foreach ( SupportedPostTypes::all() as $post_type ) {
 			$descriptors[] = HookDescriptor::filter(
 				"manage_{$post_type}_posts_columns",
 				array( $this, 'add_column' )

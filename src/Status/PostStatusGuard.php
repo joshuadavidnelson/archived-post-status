@@ -60,7 +60,7 @@ final class PostStatusGuard implements HookableInterface {
 			return;
 		}
 
-		if ( PostStatusValue::resolved_slug() !== $post->post_status || ! aps_is_supported_post_type( $post->post_type ) ) {
+		if ( PostStatusValue::resolved_slug() !== $post->post_status || ! SupportedPostTypes::includes( $post->post_type ) ) {
 			return;
 		}
 

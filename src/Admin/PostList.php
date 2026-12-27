@@ -8,10 +8,12 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 use ArchivedPostStatus\Archive\ArchivableStatuses;
 use ArchivedPostStatus\Archive\ArchiveAction;
 use ArchivedPostStatus\Archive\ReadOnlyPolicy;
+use ArchivedPostStatus\Archive\ViewCapability;
 use ArchivedPostStatus\Contracts\HookableInterface;
 use ArchivedPostStatus\Hooks\HookDescriptor;
 use ArchivedPostStatus\Hooks\HookLoader;
 use ArchivedPostStatus\Status\PostStatusValue;
+use ArchivedPostStatus\Status\SupportedPostTypes;
 
 /**
  * All behavior related to the WordPress post list table screen (edit.php).
@@ -84,7 +86,7 @@ final class PostList implements HookableInterface {
 	private function post_type_hooks(): array {
 		$hooks = array();
 
-		foreach ( aps_get_supported_post_types() as $post_type ) {
+		foreach ( SupportedPostTypes::all() as $post_type ) {
 			$screen  = 'edit-' . $post_type;
 			$hooks[] = HookDescriptor::filter( "bulk_actions-{$screen}", array( $this, 'bulk_actions' ) );
 			$hooks[] = HookDescriptor::filter( "handle_bulk_actions-{$screen}", array( $this->bulk_handler, 'handle' ), 10, 3 );
@@ -170,13 +172,13 @@ final class PostList implements HookableInterface {
 	 * @return array<string, string>
 	 */
 	public function row_actions( array $actions, \WP_Post $post ): array {
-		if ( aps_is_supported_post_type( $post->post_type )
+		if ( SupportedPostTypes::includes( $post->post_type )
 			&& ArchivableStatuses::includes( (string) $post->post_status )
 			&& current_user_can( ArchiveAction::Archive->capability(), $post->ID ) ) {
 
 			$actions[ ArchiveAction::Archive->value ] = sprintf(
 				'<a href="%s" title="%s">%s</a>',
-				aps_get_archive_post_link( $post->ID ),
+				ArchivePostLink::build( $post, ArchiveAction::Archive ),
 				esc_attr( __( 'Archive this post', 'archived-post-status' ) ),
 				__( 'Archive', 'archived-post-status' )
 			);
@@ -191,7 +193,7 @@ final class PostList implements HookableInterface {
 				? array( 'inline hide-if-no-js', 'edit' )
 				: array();
 
-			if ( ! aps_current_user_can_view( $post->ID ) ) {
+			if ( ! ViewCapability::granted( $post->ID ) ) {
 				$removed_actions[] = 'view';
 			}
 
@@ -201,7 +203,7 @@ final class PostList implements HookableInterface {
 
 			$actions[ ArchiveAction::Unarchive->value ] = sprintf(
 				'<a href="%s" title="%s">%s</a>',
-				aps_get_unarchive_post_link( $post->ID ),
+				ArchivePostLink::build( $post, ArchiveAction::Unarchive ),
 				esc_attr( __( 'Unarchive this post', 'archived-post-status' ) ),
 				__( 'Unarchive', 'archived-post-status' )
 			);

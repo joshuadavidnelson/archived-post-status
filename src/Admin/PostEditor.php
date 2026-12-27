@@ -9,6 +9,7 @@ use ArchivedPostStatus\Archive\ArchivableStatuses;
 use ArchivedPostStatus\Archive\ArchiveAction;
 use ArchivedPostStatus\Contracts\HookableInterface;
 use ArchivedPostStatus\Hooks\HookDescriptor;
+use ArchivedPostStatus\Status\SupportedPostTypes;
 
 /**
  * Enqueues post editor assets and renders the classic editor archive button.
@@ -41,7 +42,7 @@ final class PostEditor implements HookableInterface {
 	 */
 	public function post_submitbox_archive_button(): void {
 		$post_id = get_the_ID();
-		if ( ! aps_is_supported_post_type( get_post_type( $post_id ) )
+		if ( ! SupportedPostTypes::includes( (string) get_post_type( $post_id ) )
 			|| ! ArchivableStatuses::includes( (string) get_post_status( $post_id ) ) ) {
 			return;
 		}
@@ -52,7 +53,7 @@ final class PostEditor implements HookableInterface {
 
 		printf(
 			'<div id="archive-action" style="margin-right: 10px; float: left; line-height: calc(30/13);"><a class="submitdelete deletion" href="%s">%s</a></div>',
-			esc_url( aps_get_archive_post_link( $post_id ) ),
+			esc_url( ArchivePostLink::build( $post_id, ArchiveAction::Archive ) ),
 			esc_html__( 'Archive', 'archived-post-status' )
 		);
 	}
@@ -76,7 +77,7 @@ final class PostEditor implements HookableInterface {
 		}
 
 		$post_id = get_the_ID();
-		if ( ! aps_is_supported_post_type( get_post_type( $post_id ) ) ) {
+		if ( ! SupportedPostTypes::includes( (string) get_post_type( $post_id ) ) ) {
 			return;
 		}
 
@@ -105,7 +106,7 @@ final class PostEditor implements HookableInterface {
 			'archivedPostStatus',
 			array(
 				'archivableStatuses' => array_values( ArchivableStatuses::all() ),
-				'archiveUrl'         => $can_archive ? aps_get_archive_post_link( $post_id ) : false,
+				'archiveUrl'         => $can_archive ? ArchivePostLink::build( $post_id, ArchiveAction::Archive ) : false,
 				'canArchive'         => $can_archive,
 			)
 		);

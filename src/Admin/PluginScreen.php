@@ -8,6 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 use ArchivedPostStatus\Contracts\HookableInterface;
 use ArchivedPostStatus\Hooks\HookDescriptor;
 use ArchivedPostStatus\Status\PostStatusValue;
+use ArchivedPostStatus\Status\SupportedPostTypes;
 
 /**
  * Warns admins before they deactivate the plugin while archived content exists.
@@ -84,7 +85,7 @@ final class PluginScreen implements HookableInterface {
 		$archived = get_posts(
 			array(
 				'post_status'    => PostStatusValue::resolved_slug(),
-				'post_type'      => aps_get_supported_post_types(),
+				'post_type'      => SupportedPostTypes::all(),
 				'posts_per_page' => 1,
 				'fields'         => 'ids',
 				'no_found_rows'  => true,

@@ -10,6 +10,7 @@ namespace ArchivedPostStatus\Frontend;
 
 use ArchivedPostStatus\Contracts\HookableInterface;
 use ArchivedPostStatus\Hooks\HookDescriptor;
+use ArchivedPostStatus\Status\ArchiveLabel;
 use ArchivedPostStatus\Status\PostStatusValue;
 
 // Exit if accessed directly, prevent direct access to this file.
@@ -71,7 +72,7 @@ final class ArchiveTitle implements HookableInterface {
 		 * @param string $title      Optionally passed, the post title.
 		 * @return string
 		 */
-		$label = (string) apply_filters( 'aps_title_label', aps_archived_label_string(), $post_id, $title );
+		$label = (string) apply_filters( 'aps_title_label', ArchiveLabel::value(), $post_id, $title );
 
 		/**
 		 * Change the location of the label text.

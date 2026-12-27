@@ -5,6 +5,7 @@ namespace ArchivedPostStatus\Status;
 // Exit if accessed directly, prevent direct access to this file.
 if ( ! defined( 'ABSPATH' ) ) { die; } // phpcs:ignore
 
+use ArchivedPostStatus\Archive\ViewCapability;
 use ArchivedPostStatus\Contracts\HookableInterface;
 use ArchivedPostStatus\Hooks\HookDescriptor;
 
@@ -74,12 +75,13 @@ final class PostStatus implements HookableInterface {
 		 *
 		 * @since 0.1.0 Defaulted to `false`.
 		 * @since 0.3.0 Defaulted to `aps_current_user_can_view()`.
-		 * @since 0.4.0 Changed default to `! is_admin() && aps_current_user_can_view()`
+		 * @since 0.4.0 Changed default to false in the admin.
 		 * @param bool $public Whether posts of this status are shown on the
-		 *                     front end. Default `! is_admin() && aps_current_user_can_view()`.
+		 *                     front end. Defaults to true there if the current
+		 *                     user can view archived content.
 		 * @return bool
 		 */
-		$public = (bool) apply_filters( 'aps_status_arg_public', ! is_admin() && aps_current_user_can_view() );
+		$public = (bool) apply_filters( 'aps_status_arg_public', ! is_admin() && ViewCapability::granted() );
 
 		/**
 		 * Filter the `private` register_post_status() arg for the archived status.
@@ -116,7 +118,7 @@ final class PostStatus implements HookableInterface {
 		 *                      user can't view archived content.
 		 * @return bool
 		 */
-		$exclude_from_search = (bool) apply_filters( 'aps_status_arg_exclude_from_search', ! ( is_admin() && aps_current_user_can_view() ) );
+		$exclude_from_search = (bool) apply_filters( 'aps_status_arg_exclude_from_search', ! ( is_admin() && ViewCapability::granted() ) );
 
 		/**
 		 * Filter the show in admin all list status parameter.
@@ -147,11 +149,11 @@ final class PostStatus implements HookableInterface {
 		$show_in_status_list = (bool) apply_filters( 'aps_status_arg_show_in_admin_status_list', true );
 
 		return array(
-			'label'                     => aps_archived_label_string(),
+			'label'                     => ArchiveLabel::value(),
 			// Not a real register_post_status() arg — core ignores it. Kept so
 			// third parties can introspect the supported-type mapping via
 			// get_post_status_object(). Do not remove.
-			'post_type'                 => aps_get_supported_post_types(),
+			'post_type'                 => SupportedPostTypes::all(),
 			'public'                    => $public,
 			'private'                   => $private,
 			'protected'                 => $protected,
@@ -178,7 +180,7 @@ final class PostStatus implements HookableInterface {
 	public function display_post_states( array $post_states, \WP_Post $post ): array {
 		$slug = PostStatusValue::resolved_slug();
 
-		if ( ! aps_is_supported_post_type( $post->post_type )
+		if ( ! SupportedPostTypes::includes( $post->post_type )
 			|| $slug !== $post->post_status
 			|| in_array( $slug, (array) get_query_var( 'post_status' ), true ) ) {
 				return $post_states;
@@ -189,7 +191,7 @@ final class PostStatus implements HookableInterface {
 			array(
 				// core's _post_states() concatenates states into raw HTML
 				// with no escaping of its own.
-				$slug => esc_html( aps_archived_label_string() ),
+				$slug => esc_html( ArchiveLabel::value() ),
 			)
 		);
 	}
