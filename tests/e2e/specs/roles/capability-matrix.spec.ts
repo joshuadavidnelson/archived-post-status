@@ -51,23 +51,21 @@ let READ_ONLY_MESSAGE: string;
 const CORE_EDIT_DENIED = 'Sorry, you are not allowed to edit this item.';
 
 test.beforeAll( async ( { requestUtils } ) => {
-	( { read_only_message: READ_ONLY_MESSAGE } = await pluginStrings(
-		requestUtils
-	) );
+	( { read_only_message: READ_ONLY_MESSAGE } =
+		await pluginStrings( requestUtils ) );
 } );
 
 /** Expected answers for a post the role authored itself. */
 const MATRIX = {
-	administrator: { canView: true, canArchive: true, listsPosts: true },
-	editor: { canView: true, canArchive: true, listsPosts: true },
-	author: { canView: true, canArchive: true, listsPosts: true },
-	subscriber: { canView: false, canArchive: false, listsPosts: false },
+	administrator: { canArchive: true, listsPosts: true },
+	editor: { canArchive: true, listsPosts: true },
+	author: { canArchive: true, listsPosts: true },
+	subscriber: { canArchive: false, listsPosts: false },
 } as const;
 
 type MatrixRole = keyof typeof MATRIX;
 
 interface MatrixExpectation {
-	canView: boolean;
 	canArchive: boolean;
 	listsPosts: boolean;
 }
@@ -75,13 +73,15 @@ interface MatrixExpectation {
 /**
  * Core's Author role has no Page capabilities, so it is treated as a subscriber
  * there.
+ * @param role
+ * @param postType
  */
 function expectedFor(
 	role: MatrixRole,
 	postType: PostTypeUnderTest
 ): MatrixExpectation {
 	if ( 'author' === role && 'page' === postType.key ) {
-		return { canView: false, canArchive: false, listsPosts: false };
+		return { canArchive: false, listsPosts: false };
 	}
 
 	return MATRIX[ role ];
@@ -90,6 +90,8 @@ function expectedFor(
 /**
  * An author passes core's menu check for `page` through their Posts menu, then
  * fails the `edit.php` check, which has its own message.
+ * @param role
+ * @param postType
  */
 function deniedScreenMessage(
 	role: MatrixRole,
@@ -102,18 +104,25 @@ function deniedScreenMessage(
 	return 'Sorry, you are not allowed to access this page.';
 }
 
-/** An author cannot reach the Pages list, so tests that need it are skipped. */
+/**
+ * An author cannot reach the Pages list, so tests that need it are skipped.
+ * @param postType
+ */
 function authorUnreachableReason( postType: PostTypeUnderTest ): string {
 	return (
 		'the stock Author role holds no Page capability at all, so the ' +
 		'author cannot reach ' +
 		`edit.php?post_type=${ postType.queryArg } in the first place — ` +
 		"that blanket denial is already pinned by the MATRIX role loop's " +
-		"author x page case."
+		'author x page case.'
 	);
 }
 
-/** Each role authors its own seeded posts. */
+/**
+ * Each role authors its own seeded posts.
+ * @param requestUtils
+ * @param role
+ */
 async function authorIdFor(
 	requestUtils: Parameters< typeof roleUserIds >[ 0 ],
 	role: MatrixRole
@@ -162,9 +171,8 @@ for ( const role of Object.keys( MATRIX ) as MatrixRole[] ) {
 		for ( const postType of POST_TYPES ) {
 			const expected = expectedFor( role, postType );
 
-			test( `${ postType.label }: can${
-				expected.canView ? '' : 'not'
-			} view an archived post on the front end`, async ( {
+			// As in core, every author can read their own post.
+			test( `${ postType.label }: can view an archived post on the front end`, async ( {
 				page,
 				requestUtils,
 			} ) => {
@@ -182,15 +190,10 @@ for ( const role of Object.keys( MATRIX ) as MatrixRole[] ) {
 				const archived = await archivePost( requestUtils, post.id );
 				const response = await page.goto( archived.link );
 
-				if ( expected.canView ) {
-					expect( response?.status() ).toBe( 200 );
-					await expect( page.locator( POST_TITLE ) ).toContainText(
-						title
-					);
-				} else {
-					expect( response?.status() ).toBe( 404 );
-					await expect( page.getByText( title ) ).toHaveCount( 0 );
-				}
+				expect( response?.status() ).toBe( 200 );
+				await expect( page.locator( POST_TITLE ) ).toContainText(
+					title
+				);
 			} );
 
 			test( `${ postType.label }: ${
@@ -262,13 +265,10 @@ for ( const role of Object.keys( MATRIX ) as MatrixRole[] ) {
 			} );
 		}
 
-		// A role that can view the post gets the plugin's message; a role that
-		// cannot gets core's own denial.
-		test( `cannot open an archived post in the editor and ${
-			MATRIX[ role ].canView
-				? 'is told why'
-				: 'is not told it is archived'
-		}`, async ( { page, requestUtils } ) => {
+		test( 'cannot open an archived post in the editor and is told why', async ( {
+			page,
+			requestUtils,
+		} ) => {
 			const post = await seedPost( requestUtils, {
 				title: uniqueTitle( `Matrix edit ${ role }` ),
 				status: 'publish',
@@ -280,16 +280,44 @@ for ( const role of Object.keys( MATRIX ) as MatrixRole[] ) {
 			const response = await page.goto( editUrl( post.id ) );
 
 			await expect( page.locator( '#editor' ) ).toHaveCount( 0 );
+			expect( response?.status() ).toBe( 500 );
+			await expect( page.locator( 'body' ) ).toContainText(
+				READ_ONLY_MESSAGE
+			);
+		} );
+	} );
+}
 
-			if ( MATRIX[ role ].canView ) {
-				expect( response?.status() ).toBe( 500 );
-				await expect( page.locator( 'body' ) ).toContainText(
-					READ_ONLY_MESSAGE
-				);
-				return;
-			}
+for ( const role of [ 'author', 'subscriber' ] as const ) {
+	test.describe( `roles: ${ role }, another author's post`, () => {
+		test.use( { storageState: storageStatePath( role ) } );
 
-			expect( response?.status() ).toBe( 403 );
+		const created: number[] = [];
+
+		test.afterEach( async ( { requestUtils } ) => {
+			await deletePosts( requestUtils, created.splice( 0 ) );
+		} );
+
+		test( 'cannot view it on the front end, and the editor does not say it is archived', async ( {
+			page,
+			requestUtils,
+		} ) => {
+			const title = uniqueTitle( `Matrix others ${ role }` );
+			const post = await seedPost( requestUtils, {
+				title,
+				status: 'publish',
+			} );
+			created.push( post.id );
+
+			const archived = await archivePost( requestUtils, post.id );
+			const view = await page.goto( archived.link );
+
+			expect( view?.status() ).toBe( 404 );
+			await expect( page.getByText( title ) ).toHaveCount( 0 );
+
+			const edit = await page.goto( editUrl( post.id ) );
+
+			expect( edit?.status() ).toBe( 403 );
 			await expect( page.locator( 'body' ) ).toContainText(
 				CORE_EDIT_DENIED
 			);

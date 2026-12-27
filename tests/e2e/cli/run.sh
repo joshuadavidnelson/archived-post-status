@@ -396,6 +396,28 @@ assert_contains "${WP_OUT}" '0101' 'a site can require the capability itself'
 run_wp eval "${OWN_CAP_FILTER} wp_get_current_user()->allcaps['aps_archive_post'] = true; ${CAP_CHECKS}" --user=aps_author
 assert_contains "${WP_OUT}" '1010' 'and grant it to anyone'
 
+# 9. Who can view archived content is unchanged from 0.3.13
+
+section '9. Viewing archived content'
+
+VIEW_OWN="$( create_post publish 'CLI view own' )"
+VIEW_OTHER="$( create_post publish 'CLI view other' )"
+VIEW_PAGE="$( create_post publish 'CLI view page' )"
+run_wp eval "wp_update_post( array( 'ID' => ${VIEW_OWN}, 'post_author' => get_user_by( 'login', 'aps_subscriber' )->ID ) ); set_post_type( ${VIEW_PAGE}, 'page' );"
+run_wp post archive "${VIEW_OWN}" "${VIEW_OTHER}" "${VIEW_PAGE}"
+
+VIEW_CHECKS="
+	echo (int) current_user_can( 'read_post', ${VIEW_OWN} ),
+		(int) current_user_can( 'read_post', ${VIEW_OTHER} ),
+		(int) current_user_can( 'read_post', ${VIEW_PAGE} );
+"
+
+run_wp eval "${VIEW_CHECKS}" --user=aps_subscriber
+assert_contains "${WP_OUT}" '100' 'a subscriber can view only their own archived post'
+
+run_wp eval "add_filter( 'user_has_cap', fn( \$caps ) => array( 'read_private_pages' => true ) + \$caps ); ${VIEW_CHECKS}" --user=aps_subscriber
+assert_contains "${WP_OUT}" '101' 'read_private_pages covers archived pages'
+
 section "Result: ${PASSED} passed, ${FAILED} failed."
 
 if [ "${FAILED}" -gt 0 ]; then
