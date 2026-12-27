@@ -3,9 +3,9 @@
  * Deprecated `aps_*` functions.
  *
  * Self-deprecating facades (functions that emit `_deprecated_function()`)
- * live here until their scheduled removal. Each keeps the exact behavior it
- * had in the release that deprecated it, so sites still calling it see no
- * change until they migrate.
+ * live here until the next minor version: those deprecated in 0.4.0 are removed
+ * in 0.5.0. Each keeps the exact behavior it had in the release that deprecated
+ * it, so sites still calling it see no change until they migrate.
  *
  * @since 0.4.0
  * @package ArchivedPostStatus
