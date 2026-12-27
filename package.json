@@ -12,11 +12,15 @@
   "scripts": {
     "env": "wp-env",
     "env:start": "wp-env start",
-    "env:stop": "wp-env stop"
+    "env:stop": "wp-env stop",
+    "test:e2e": "wp-scripts test-e2e --config playwright.config.ts"
   },
   "devDependencies": {
-    "@types/node": "^18.0.0",
-    "@wordpress/env": "^11.17.0"
+    "@playwright/test": "^1.62.0",
+    "@types/node": "^20.17.10",
+    "@wordpress/e2e-test-utils-playwright": "^3.1.0",
+    "@wordpress/env": "^12.0.0",
+    "@wordpress/scripts": "^37.0.0"
   },
   "overrides": {
     "qs": "^6.16.1"
