@@ -30,3 +30,7 @@ phpstan.neon.dist
 README.md
 tests
 cypress.config.js
+playwright.config.ts
+playwright
+artifacts
+.wp-env.override.json

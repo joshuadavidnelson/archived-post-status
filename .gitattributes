@@ -8,3 +8,4 @@
 /phpstan.neon.dist export-ignore
 /code-of-conduct.md export-ignore
 /.wp-env.json export-ignore
+/playwright.config.ts export-ignore

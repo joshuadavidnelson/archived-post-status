@@ -10,6 +10,7 @@
 	<exclude-pattern>/.wordpress-org/</exclude-pattern>
 	<exclude-pattern>/languages/</exclude-pattern>
 	<exclude-pattern>/bin/</exclude-pattern>
+	<exclude-pattern>/tests/e2e/</exclude-pattern>
 	<exclude-pattern>/assets/</exclude-pattern>
 
 	<!-- How to scan -->
