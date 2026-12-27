@@ -24,7 +24,8 @@ under `vendor/` or `node_modules/` ships.
   `Admin/` (list table, row and bulk actions, notices, editor guard, plugin screen),
   `Frontend/` (access guard, title label), `CLI/`, `Settings/`.
 - `src/functions/functions.php` holds the only two public functions, `aps_archive_post()` and
-  `aps_unarchive_post()`. `deprecated.php` holds the functions 0.3.x shipped. Everything else is
+  `aps_unarchive_post()`. `deprecated.php` holds the functions 0.3.x shipped, removed in 0.5.0:
+  what one minor version deprecates, the next deletes. Everything else is
   extended through filters and actions, so do not add global functions. Classes call each other
   directly, never through these functions.
 - `Settings\Store` keeps settings in the `aps_settings` option. `Settings\HookAdapter` feeds

@@ -77,7 +77,8 @@ Use the documented filters instead. See
 
 **Five functions are deprecated.** `aps_archived_label_string()`,
 `aps_current_user_can_view()`, `aps_is_excluded_post_type()`, `aps_is_read_only()`, and
-`aps_post_status_slug()` still work and emit a standard deprecation notice. Use the
+`aps_post_status_slug()` still work and emit a standard deprecation notice. They will be
+removed in 0.5.0. Use the
 matching filter instead. See [PHP Functions](../extending-the-plugin/functions.md).
 
 **`aps_default_read_capability` is now enforced everywhere.** In 0.3.x, anyone with

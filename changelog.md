@@ -73,7 +73,7 @@ Note that 0.4.0 registers its hooks as callbacks on internal object instances, w
 
 ### Deprecated
 
-- `aps_archived_label_string()`, `aps_current_user_can_view()`, `aps_is_excluded_post_type()`, and `aps_is_read_only()` - use the `aps_archived_label_string`, `aps_default_read_capability`, `aps_supported_post_types`, and `aps_is_read_only` filters. The old functions still work and now emit a standard WordPress deprecation notice.
+- `aps_archived_label_string()`, `aps_current_user_can_view()`, `aps_is_excluded_post_type()`, and `aps_is_read_only()` - use the `aps_archived_label_string`, `aps_default_read_capability`, `aps_supported_post_types`, and `aps_is_read_only` filters. The old functions still work and now emit a standard WordPress deprecation notice. They will be removed in 0.5.0.
 - `aps_post_status_slug()` - use `apply_filters( 'aps_post_status_slug', 'archive' )`, or read `$post->post_status` directly. The old function still works and emits the same notice.
 
 ### Fixed

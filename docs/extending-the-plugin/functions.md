@@ -67,7 +67,8 @@ add_filter( 'aps_default_archive_capability', function() {
 
 ### Deprecated
 
-These still work and emit a standard WordPress deprecation notice as of 0.4.0. Use the
+These still work and emit a standard WordPress deprecation notice as of 0.4.0. They will be
+removed in 0.5.0. Use the
 filter instead.
 
 | Function | Filter |
