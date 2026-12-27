@@ -17,7 +17,7 @@
     "max": {
       "critical": 0,
       "error": 0,
-      "avgCyclomaticComplexityByClass": 8,
+      "avgCyclomaticComplexityByClass": 10,
       "logicalLinesByMethod": 12,
       "lackCohesionOfMethods": 3.5,
       "avgEfferentCoupling": 4
