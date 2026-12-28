@@ -456,7 +456,7 @@ describe( 'the CLI wrapper', () => {
 	} );
 
 	/**
-	 * Runs the script the way integrate.yml does.
+	 * Runs the script the way ci.yml does.
 	 *
 	 * @param {Object} env Environment overrides.
 	 * @return {Object} The spawn result.
@@ -499,7 +499,7 @@ describe( 'the CLI wrapper', () => {
 
 	describe( 'reading real coverage files', () => {
 		// The env var names here are the ones the report job sets, against the
-		// file names unit-tests.yml stages into the artifact. A rename on
+		// file names ci.yml stages into the artifact. A rename on
 		// either side fails silently in production — the section just stops
 		// appearing — so it is pinned here rather than left to review.
 		const clover = ( statements, covered ) =>
