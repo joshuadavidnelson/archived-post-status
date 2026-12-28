@@ -21,8 +21,8 @@ describe( 'deploy-readme.yml', () => {
 
 	it( 'runs the Stable tag guard against the push before SHA', () => {
 		const guard = steps.find( ( step ) => step.id === 'guard' );
-		expect( guard.env.BEFORE ).toBe( '${{ github.event.before }}' );
-		expect( guard.run ).toContain( '.github/scripts/stable-tag-guard.js' );
+		expect( guard.with.script ).toContain( '.github/scripts/stable-tag-guard.ts' );
+		expect( guard.with.script ).toContain( 'guard(context.payload.before)' );
 	} );
 
 	it( 'uploads only on an explicit skip=false from the guard', () => {

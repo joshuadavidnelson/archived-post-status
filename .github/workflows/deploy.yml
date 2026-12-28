@@ -40,8 +40,8 @@ jobs:
         uses: "actions/github-script@v9"
         with:
           script: |
-            const { verifyRelease } = require('./.github/scripts/verify-release.js');
-            const problems = await verifyRelease(github, context, 'archived-post-status.php', ['Integrate', 'Unit Tests', 'WP Plugin Check']);
+            const { verifyRelease } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/verify-release.ts`);
+            const problems = await verifyRelease(github, context);
             if (problems.length) {
               core.setFailed(problems.join('\n'));
             }

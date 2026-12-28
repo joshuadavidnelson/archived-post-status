@@ -1,16 +1,37 @@
-# Weekly dependency-update PRs for both package ecosystems, plus the
-# pinned GitHub Actions themselves.
 version: 2
 updates:
   - package-ecosystem: "composer"
     directory: "/"
+    target-branch: "stable"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 3
+    groups:
+      composer:
+        patterns:
+          - "*"
+
   - package-ecosystem: "npm"
     directory: "/"
+    target-branch: "stable"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 3
+    groups:
+      npm:
+        patterns:
+          - "*"
+
   - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "stable"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 3
+    groups:
+      github-actions:
+        patterns:
+          - "*"
