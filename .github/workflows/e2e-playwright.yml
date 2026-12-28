@@ -1,18 +1,15 @@
 name: "E2E Tests"
 
 on:
-  pull_request:
-    branches:
-    - stable
-    - "release/**"
-  workflow_dispatch: null
+  workflow_call:
+    inputs:
+      targets:
+        description: "WordPress and PHP versions to test, as a JSON list."
+        type: "string"
+        required: true
 
 permissions:
   contents: "read"
-
-concurrency:
-  group: "${{ github.workflow }}-${{ github.ref }}"
-  cancel-in-progress: true
 
 jobs:
   playwright:
@@ -20,25 +17,10 @@ jobs:
     runs-on: "ubuntu-latest"
     # The suite takes about 2 minutes; most of the time is wp-env starting.
     timeout-minutes: 60
-    # Development WordPress only reports; it does not block a merge.
-    continue-on-error: ${{ matrix.wp == 'master' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-        # The plugin's PHP floor.
-        - wp: "latest"
-          php: "8.2"
-        # Matches .wp-env.json.
-        - wp: "latest"
-          php: "8.3"
-        - wp: "latest"
-          php: "8.4"
-        - wp: "7.0.2"
-          php: "8.3"
-        # "master" because the WordPress/WordPress mirror has no `trunk`.
-        - wp: "master"
-          php: "8.3"
+        include: "${{ fromJSON(inputs.targets) }}"
 
     env:
       # Not written to .wp-env.override.json, which set-core-version.js owns.
@@ -51,7 +33,7 @@ jobs:
     - name: "Setup Node.js"
       uses: "actions/setup-node@v7"
       with:
-        node-version: "22"
+        node-version: "26"
         cache: "npm"
 
     - name: "Install npm dependencies"
