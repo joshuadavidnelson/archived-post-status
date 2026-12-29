@@ -502,6 +502,7 @@ function aps_scheduler_unschedule_on_delete( $post_id ) {
     }
 
     // Protect against revision cleanup triggering this deletion handler.
+	// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- Required to distinguish revision cleanup from actual post deletion.
     foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 20 ) as $frame ) {
         if ( isset( $frame['function'] ) && 'wp_delete_post_revision' === $frame['function'] ) {
             return;
