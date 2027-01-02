@@ -220,7 +220,7 @@ jobs:
     name: "Plugin Check"
     uses: "./.github/workflows/plugin-check.yml"
     with:
-      # Fails from the day of a WordPress release, whatever the code. weekly.yml reports it.
+      # Fails from the day of a WordPress release, whatever the code.
       ignore-codes: "outdated_tested_upto_header"
 
   # The check to require in the ruleset. A new job has to be added to its needs.
