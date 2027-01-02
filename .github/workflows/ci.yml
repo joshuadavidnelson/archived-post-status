@@ -1,0 +1,300 @@
+name: "CI"
+
+on:
+  pull_request: null
+  push:
+    branches:
+      - "stable"
+
+permissions:
+  contents: "read"
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  # The deploy needs a finished run for the commit it ships.
+  cancel-in-progress: "${{ github.event_name == 'pull_request' }}"
+
+jobs:
+  quality:
+    name: "Quality"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 15
+    steps:
+      - name: "Checkout"
+        uses: "actions/checkout@v7"
+
+      - name: "Install PHP"
+        uses: "shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a" # 2.41.0
+        with:
+          php-version: "8.4"
+          coverage: "none"
+
+      - name: "Install Composer packages"
+        uses: "ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda" # 4.0.0
+
+      - name: "PHP_CodeSniffer"
+        run: "composer phpcs"
+
+      - name: "PHPStan"
+        if: "${{ !cancelled() }}"
+        run: "composer phpstan"
+
+      - name: "PHPMD"
+        if: "${{ !cancelled() }}"
+        run: "composer phpmd"
+
+      - name: "Compare the translation template with the source strings"
+        if: "${{ !cancelled() }}"
+        run: |
+          # -f so an HTTP error page fails here instead of reaching php.
+          curl -fsSL -o "$RUNNER_TEMP/wp-cli.phar" https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+          php "$RUNNER_TEMP/wp-cli.phar" i18n make-pot . "$RUNNER_TEMP/fresh.pot" --slug=archived-post-status
+          grep '^msgid ' languages/archived-post-status.pot | sort -u > "$RUNNER_TEMP/committed-msgids"
+          grep '^msgid ' "$RUNNER_TEMP/fresh.pot" | sort -u > "$RUNNER_TEMP/fresh-msgids"
+          diff -u "$RUNNER_TEMP/committed-msgids" "$RUNNER_TEMP/fresh-msgids" || {
+            echo '::error::languages/archived-post-status.pot is stale. Run `wp i18n make-pot . languages/archived-post-status.pot --slug=archived-post-status` and commit the result.'
+            exit 1
+          }
+
+      - name: "Install Node"
+        if: "${{ !cancelled() }}"
+        uses: "actions/setup-node@v7"
+        with:
+          node-version: "26"
+          cache: "npm"
+
+      - name: "Test the CI scripts"
+        if: "${{ !cancelled() }}"
+        run: |
+          npm ci
+          npm run test:workflows
+
+      # After the linters, which would scan it too.
+      - name: "Checkout the base branch for comparison"
+        if: "${{ github.event_name == 'pull_request' }}"
+        uses: "actions/checkout@v7"
+        with:
+          ref: "${{ github.event.pull_request.base.sha }}"
+          path: ".base"
+          persist-credentials: false
+
+      - name: "Measure the code metrics"
+        if: "${{ github.event_name == 'pull_request' }}"
+        run: |
+          composer phpmetrics-summary
+          php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics \
+            --composer=false --report-summary-json=reports/base-summary.json .base/src/
+          test -s reports/metrics-summary.json && test -s reports/base-summary.json || {
+            echo "::error::PHPMetrics produced no summary."
+            exit 1
+          }
+
+      - name: "Upload the metrics for the report"
+        if: "${{ github.event_name == 'pull_request' }}"
+        uses: "actions/upload-artifact@v7"
+        with:
+          name: "phpmetrics-summary"
+          path: |
+            reports/metrics-summary.json
+            reports/base-summary.json
+          retention-days: 14
+
+  php:
+    name: "PHP ${{ matrix.php }}"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest and newest supported versions.
+        php: ["8.2", "8.5"]
+    steps:
+      - name: "Checkout"
+        uses: "actions/checkout@v7"
+
+      - name: "Install PHP"
+        uses: "shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a" # 2.41.0
+        with:
+          php-version: "${{ matrix.php }}"
+          coverage: "none"
+
+      - name: "Install Composer packages"
+        uses: "ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda" # 4.0.0
+
+      - name: "Lint"
+        run: "composer lint"
+
+      - name: "Unit tests"
+        run: "composer phpunit"
+
+  coverage:
+    name: "Coverage"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 15
+    steps:
+      - name: "Checkout"
+        uses: "actions/checkout@v7"
+
+      - name: "Install PHP"
+        uses: "shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a" # 2.41.0
+        with:
+          php-version: "8.4"
+          coverage: "xdebug"
+
+      - name: "Install Composer packages"
+        uses: "ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda" # 4.0.0
+
+      - name: "Install Node"
+        uses: "actions/setup-node@v7"
+        with:
+          node-version: "26"
+          cache: "npm"
+
+      - name: "Install npm packages"
+        run: "npm ci"
+
+      # The only place the JavaScript unit tests run.
+      - name: "Measure coverage"
+        run: |
+          composer phpunit:coverage-clover
+          npm run test:coverage
+
+      # Floors live in quality-thresholds.json, shared with jest.config.js.
+      - name: "Enforce the coverage floors"
+        run: "node .github/scripts/check-coverage.js"
+
+      # Everything below produces the base-branch comparison for the report.
+      # Until 0.4.0 reaches stable the base has neither the coverage scripts
+      # nor a jest config, so measuring it is expected to be impossible — the
+      # report drops the Base and Δ columns and says so. Once the base does
+      # carry them this becomes a real comparison with no change here.
+      - name: "Checkout base branch for comparison"
+        if: github.event_name == 'pull_request'
+        uses: "actions/checkout@v7"
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: ".base"
+
+      - name: "Measure base branch coverage"
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        working-directory: ".base"
+        run: |
+          composer install --no-progress
+
+          if composer run --list | grep -q 'phpunit:coverage-clover'; then
+            composer phpunit:coverage-clover
+          else
+            echo "::notice::Base branch has no coverage script — skipping its PHP coverage."
+          fi
+
+          if [ -f jest.config.js ]; then
+            npm ci
+            # The base's own floors must not fail this PR — we only want its
+            # numbers, so the thresholds are overridden away.
+            npx jest --coverage --coverageReporters=json-summary --coverageThreshold='{}'
+          else
+            echo "::notice::Base branch has no jest config — skipping its JS coverage."
+          fi
+
+      - name: "Collect coverage for the report"
+        if: github.event_name == 'pull_request'
+        run: |
+          mkdir -p pr-coverage
+          cp coverage/php-clover.xml pr-coverage/php-clover.xml
+          cp coverage/coverage-summary.json pr-coverage/js-summary.json
+          cp .base/coverage/php-clover.xml pr-coverage/php-base-clover.xml \
+            || echo "::notice::No base PHP coverage — the report will omit the delta."
+          cp .base/coverage/coverage-summary.json pr-coverage/js-base-summary.json \
+            || echo "::notice::No base JS coverage — the report will omit the delta."
+
+      - name: "Upload coverage"
+        if: github.event_name == 'pull_request'
+        uses: "actions/upload-artifact@v7"
+        with:
+          name: pr-coverage
+          path: pr-coverage
+          retention-days: 14
+
+  plugin-check:
+    name: "Plugin Check"
+    uses: "./.github/workflows/plugin-check.yml"
+    with:
+      # Fails from the day of a WordPress release, whatever the code.
+      ignore-codes: "outdated_tested_upto_header"
+
+  # The check to require in the ruleset. A new job has to be added to its needs.
+  ci-result:
+    name: "CI result"
+    needs: ["quality", "php", "coverage", "plugin-check"]
+    # GitHub skips this job when another fails, and counts a skipped check as passing.
+    if: "always()"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 5
+    steps:
+      - name: "Require every job to succeed"
+        env:
+          NEEDS: "${{ toJSON(needs) }}"
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null || {
+            echo "::error::A job above failed, was cancelled or was skipped."
+            exit 1
+          }
+
+  # The only job that writes to the pull request. It runs no project code
+  # and performs no checks — it reads what the jobs above produced and
+  # renders it. needs: keeps it off a branch that failed its checks.
+  report:
+    name: "PR report"
+    runs-on: "ubuntu-latest"
+    needs: ["quality", "coverage"]
+    timeout-minutes: 10
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: "read"
+      pull-requests: "write"
+
+    steps:
+      - name: "Checkout"
+        uses: "actions/checkout@v7"
+
+      - name: "Setup Node.js"
+        uses: "actions/setup-node@v7"
+        with:
+          node-version: '26'
+
+      - name: "Download metrics"
+        uses: "actions/download-artifact@v8"
+        with:
+          name: phpmetrics-summary
+          path: reports
+
+      - name: "Download coverage"
+        uses: "actions/download-artifact@v8"
+        with:
+          name: pr-coverage
+          path: coverage
+
+      - name: "Render the report"
+        run: node .github/scripts/render-pr-report.js
+        env:
+          HEAD_SUMMARY: reports/metrics-summary.json
+          BASE_SUMMARY: reports/base-summary.json
+          PHP_CLOVER: coverage/php-clover.xml
+          PHP_BASE_CLOVER: coverage/php-base-clover.xml
+          JS_SUMMARY: coverage/js-summary.json
+          JS_BASE_SUMMARY: coverage/js-base-summary.json
+          OUTPUT: reports/pr-report.md
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: "Post the report"
+        # A pull_request run from a fork gets a read-only token, so posting is
+        # not possible there. That is a missing comment, not a broken build.
+        continue-on-error: true
+        uses: "marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe" # 4.0.2
+        with:
+          header: pr-report
+          path: reports/pr-report.md

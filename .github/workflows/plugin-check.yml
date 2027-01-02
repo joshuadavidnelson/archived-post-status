@@ -1,0 +1,67 @@
+name: "Plugin Check"
+
+on:
+  workflow_call:
+    inputs:
+      ignore-codes:
+        description: "Plugin Check codes to ignore, separated by commas."
+        type: "string"
+        default: ""
+
+permissions:
+  contents: "read"
+
+jobs:
+  plugin-check:
+    name: "Run Plugin Check"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 20
+    steps:
+    - name: "Checkout"
+      uses: "actions/checkout@v7"
+
+    # wp_function_not_compatible_with_requires_wp: the check can't see
+    # function_exists() guards, so it flags guarded calls to newer core
+    # functions (see Notices::render_notices()). phpstan's wp-compat rules
+    # still catch unguarded ones.
+    #
+    # PrefixAllGlobals: the action expects the slug as the prefix, but the
+    # plugin's public prefix is `aps_` and the action can't be told otherwise.
+    # NonPrefixedVariableFound also fires on locals in uninstall.php, which
+    # runs in the global scope.
+    - name: "Run Plugin Check"
+      uses: "wordpress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e" # 1.1.9
+      with:
+        ignore-codes: |-
+          ${{ inputs.ignore-codes }}
+          hidden_files
+          wp_function_not_compatible_with_requires_wp
+          WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+          WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound
+          WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+        exclude-directories: |-
+          vendor
+          node_modules
+          tests
+          docs
+          .github
+          .git
+          .wordpress-org
+          bin
+          reports
+        exclude-files: |-
+          package.json
+          package-lock.json
+          composer.json
+          composer.lock
+          AGENTS.md
+          contributing.md
+          code-of-conduct.md
+          phpstan.neon.dist
+          phpunit.xml.dist
+          readme.md
+          changelog.md
+          .phpcs.xml.dist
+          .gitbook.yaml
+          jest.config.js
+          LICENSE
