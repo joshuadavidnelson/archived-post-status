@@ -223,10 +223,17 @@ jobs:
       # Fails from the day of a WordPress release, whatever the code.
       ignore-codes: "outdated_tested_upto_header"
 
+  browser-tests:
+    name: "Browser tests"
+    uses: "./.github/workflows/e2e-playwright.yml"
+    with:
+      # The newest WordPress, and the oldest one the suite supports on the oldest PHP.
+      targets: '[{"wp": "latest", "php": "8.4"}, {"wp": "7.0.2", "php": "8.2"}]'
+
   # The check to require in the ruleset. A new job has to be added to its needs.
   ci-result:
     name: "CI result"
-    needs: ["quality", "php", "coverage", "plugin-check"]
+    needs: ["quality", "php", "coverage", "plugin-check", "browser-tests"]
     # GitHub skips this job when another fails, and counts a skipped check as passing.
     if: "always()"
     runs-on: "ubuntu-latest"
